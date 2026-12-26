@@ -58,6 +58,13 @@ export class Tracker {
       this.onError('camera', reason)
     }
     try {
+      // MediaPipe Vision uploads frames through WebGL even with CPU inference.
+      // Check before asking for camera access so failure leaves the mic and
+      // independent AyatLink input available.
+      const probe = typeof OffscreenCanvas !== 'undefined' && new OffscreenCanvas(1, 1)
+      const gl = probe && (probe.getContext('webgl2') || probe.getContext('webgl'))
+      if (!gl) return fail('Webcam tracking needs WebGL. Enable graphics acceleration or use AyatLink over USB or Wi-Fi.')
+      gl.getExtension('WEBGL_lose_context')?.loseContext()
       const stream = await capture({
         video: {
           deviceId: deviceId ? { exact: deviceId } : undefined,

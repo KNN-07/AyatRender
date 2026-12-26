@@ -41,7 +41,7 @@ jobs:
           npm test
           npm --prefix desktop test
       - name: Test native video helper
-        run: npm run test:outputs
+        run: npm run test:outputs -- --release
       - name: Build desktop archive
         run: npm run package:desktop
       - name: Launch packaged studio

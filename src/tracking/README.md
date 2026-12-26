@@ -1,5 +1,7 @@
 # Local tracking
 
+The webcam and hand detectors require WebGL to upload images to MediaPipe, including with CPU inference. The app checks for a suitable context before requesting camera permission. Without one, try enabling hardware acceleration. The microphone, manual input and AyatLink tracking work independently.
+
 Create one `Tracker(onError)` in the browser. Call `startCamera(deviceId?)` and
 `startMic(deviceId?)` from a user gesture over HTTPS or localhost. Each start
 replaces that input. Errors during start or later disconnection stop the
