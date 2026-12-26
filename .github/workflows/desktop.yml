@@ -15,7 +15,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { runner: ubuntu-24.04, target: linux-x64, extension: tar.gz }
+          - { runner: ubuntu-22.04, target: linux-x64, extension: tar.gz }
           - { runner: windows-2025, target: windows-x64, extension: zip }
           - { runner: macos-15, target: macos-arm64, extension: zip }
           - { runner: macos-15-intel, target: macos-x64, extension: zip }
@@ -45,6 +45,8 @@ jobs:
       - name: Build desktop archive
         run: npm run package:desktop
       - name: Launch packaged studio
+        env:
+          DEBUG: pw:browser
         shell: bash
         run: |
           export AYAT_BINARY="$(cat release/host-executable.txt)"
@@ -55,7 +57,6 @@ jobs:
             npm --prefix desktop run test:smoke
           fi
       - name: Verify automatic USB and Wi-Fi switching
-        if: runner.os != 'Windows'
         shell: bash
         run: |
           export AYAT_BINARY="$(cat release/host-executable.txt)"

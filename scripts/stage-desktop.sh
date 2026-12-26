@@ -18,7 +18,7 @@ cp link/{relay,protocol,trackers,usb,usbmux}.mjs "$app/link/"
 cp -r node_modules/{ws,plist,xmlbuilder} "$app/node_modules/"
 mkdir -p "$app/node_modules/@xmldom"
 cp -r node_modules/@xmldom/xmldom "$app/node_modules/@xmldom/"
-cp link/USB-LICENSES.txt "$root/"
+cp --parents link/USB-LICENSES.txt "$root/"
 printf '%s\n' '{"name":"ayatrender","productName":"AyatRender","version":"0.1.0","type":"module","main":"desktop/main.mjs"}' > "$app/package.json"
 cp -r docs "$root/"
 cp -a --parents README.md desktop/README.md ios/README.md bridge/README.md link/README.md \

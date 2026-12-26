@@ -34,7 +34,15 @@ Open [the local studio](http://127.0.0.1:4187). In **Model**, enable **Look at c
 
 ### Run the desktop app
 
-Choose desktop for global hotkeys, an always-on-top output window and direct video feeds. Install current stable Rust with Cargo, then run these commands from the same checkout after `npm ci`.
+The desktop client targets **Windows, macOS and Linux**. It adds automatic USB tracking, global hotkeys, an always-on-top output window and direct video feeds.
+
+| Platform | Desktop build | USB tracking prerequisite |
+| --- | --- | --- |
+| Windows | x64 | [Apple Devices](https://support.apple.com/en-us/109054) with Apple Mobile Device Service running |
+| macOS | Apple silicon (arm64) or Intel (x64) | Built-in Apple device service |
+| Linux | x64 | [usbmuxd](https://github.com/libimobiledevice/usbmuxd) running with access to the device |
+
+See the [desktop builds](https://github.com/KNN-07/AyatRender/actions/workflows/desktop.yml) for per-platform checks and archives. To build locally, install current stable Rust with Cargo, then run these commands from the same checkout after `npm ci`.
 
 ```sh
 npm --prefix desktop ci
@@ -107,11 +115,19 @@ The **top-bar Output button** opens a clean window. The **Output panel in the si
 
 **AyatLink** sends head pose and 52 ARKit expression coefficients. Camera images and audio stay on the device.
 
-1. Open the [Xcode project](ios/AyatLink.xcodeproj) on a Mac with Xcode 15 or newer. Sign and run it on an iOS 16+ device with ARKit face tracking.
-2. On desktop, enable **AyatRender → AyatLink phone relay (LAN)**. For the browser app, run `npm run link` in another terminal.
-3. Select **iPhone → Connect → AyatLink**, enable **Phone link** and enter the displayed address and six-digit code on your phone.
+1. Open the [Xcode project](ios/AyatLink.xcodeproj) on a Mac. Sign and run AyatLink on an iOS 16+ device with ARKit face tracking.
+2. Open AyatRender Desktop and connect your unlocked device with a USB data cable. [Trust the computer](https://support.apple.com/en-us/109054) only if you recognize it.
+3. Leave both apps on **Auto** and tap **Start tracking** in AyatLink. In the studio, **iPhone → Connect** shows the active path. USB needs no IP address, code, hotspot or LAN relay.
 
-Use trusted private Wi-Fi. Pairing and face data travel in cleartext. Keep the pairing code off stream. [iOS setup](ios/README.md) · [Other trackers and network ports](link/README.md)
+[![Face Lab showing Auto, USB only and Wi-Fi only with a simulated USB connection in use](docs/media/usb.png)](docs/media/usb.png)
+
+**Choose your connection.** Auto prefers USB whenever the cable is carrying valid tracking frames. For wireless backup, enable **AyatRender → AyatLink phone relay (LAN)**, open **Wi-Fi fallback** in Face Lab and switch on **Phone link**. Enter the computer address and current six-digit code on the phone before starting. With fallback configured, unplugging switches to Wi-Fi and reconnecting restores USB.
+
+Select **USB only** or **Wi-Fi only** to override Auto. Leave one side on Auto or choose matching modes. You can change the desktop preference live. Stop tracking before changing the phone preference. Both apps remember the mode.
+
+**Browser users** can run `npm run usb` in a separate terminal for a loopback-only USB relay, or `npm run link` for USB and Wi-Fi. Enable **Phone link** in Face Lab. Use one relay at a time. Wi-Fi pairing and tracking traffic are unencrypted, so use trusted private networks only.
+
+[iOS setup](ios/README.md) · [USB troubleshooting and other trackers](link/README.md)
 
 ## Connect other tools
 
@@ -126,8 +142,8 @@ Use trusted private Wi-Fi. Pairing and face data travel in cleartext. Keep the p
 AyatRender is an independent project. The [VTube Studio API](https://github.com/DenchiSoft/VTubeStudio) integration covers a subset of requests. Face Lab uses its own profiles and cannot load proprietary [VBridger](https://store.steampowered.com/app/1898830/VBridger/) settings. Steam Workshop, VNet multiplayer, Twitch redeems and NVIDIA-specific tracking are outside this build.
 
 - The main model plays one expression and one motion at a time. Head attachments estimate the head transform. See [engine limitations](engine/README.md) for motion audio, events and pose switching.
-- Direct video output is experimental. Linux tests use simulated camera and NDI endpoints. Windows and macOS checks cover compilation. Live hardware, actual OBS reception, third-party trackers and capture transparency still need verification on each target system.
-- The iOS companion is provided as source. Live ARKit tracking, signing and Xcode compilation need Apple hardware.
+- Direct video output is experimental. Linux tests use simulated camera and NDI endpoints. Window capture, global shortcuts and camera availability depend on the operating system. Physical devices, real OBS receivers and network video still need verification on each target system.
+- The iOS companion is provided as source. [Xcode checks](https://github.com/KNN-07/AyatRender/actions/workflows/ios.yml) build it without signing. USB tests simulate the cable and phone. Actual ARKit tracking requires a signed app on a compatible Apple device.
 
 <details>
 <summary><strong>Development, tests and packaging</strong></summary>
@@ -146,12 +162,13 @@ npm run test:outputs
 npm --prefix desktop test
 npm --prefix desktop run test:smoke
 npm --prefix desktop run test:outputs
+npm --prefix desktop run test:usb
 ios/Tests/check.sh
 ```
 
-To create portable archives on Linux, run `npm run package:linux` or `npm run package:windows` after installing both npm dependency sets. The Windows cross-build requires the `x86_64-pc-windows-gnu` Rust target, MinGW-w64 linker, curl, unzip and Python 3. It verifies the Electron distribution against the installed package's checksum list.
+Use `npm run package:desktop` to build for the current platform. To create portable archives on Linux, run `npm run package:linux` or `npm run package:windows` after installing both npm dependency sets. The Windows cross-build requires the `x86_64-pc-windows-gnu` Rust target, MinGW-w64 linker, curl, unzip and Python 3. It verifies the Electron distribution against the installed package's checksum list.
 
-Stop the dev server before running browser tests on port 4187. Electron tests need a display. The desktop output test uses Linux and a C compiler. The portable iOS checks need Swift. Run `npm run docs:media` to regenerate the brand graphics and browser screenshots. The Linux output test saves its desktop capture in `desktop/test-results/outputs.png`.
+Stop the dev server before running browser tests on port 4187. Electron tests need a display. The desktop output test uses Linux and a C compiler. The USB integration test uses a simulated device service and a local relay on port 8123. The portable iOS checks need Swift. Run `npm run docs:media` to regenerate the brand graphics and browser screenshots. The Linux output test saves its desktop capture in `desktop/test-results/outputs.png`.
 
 [Engine build](engine/README.md) · [Native senders](native/README.md) · [Puppet generator](puppet/README.md) · [Tracking assets](public/tracking/SOURCES.txt) · [Brand assets](docs/brand/README.md)
 
@@ -165,4 +182,4 @@ When distributing the runtime, keep the [full MIT notice](public/engine/Ayatsuri
 
 Other notices cover [runtime dependencies](public/engine/ThirdParty-LICENSES.txt), [frontend dependencies](public/Frontend-LICENSES.txt) and MediaPipe ([license](public/tracking/LICENSE), [notice](public/tracking/NOTICE)). The original Kiko art and generator are included. No proprietary Cubism SDK is bundled.
 
-The native senders include [additional dependency notices](native/THIRD-PARTY.txt). NDI® is a registered trademark of Vizrt NDI AB.
+The native senders and USB transport include [output notices](native/THIRD-PARTY.txt) and [USB notices](link/USB-LICENSES.txt). NDI® is a registered trademark of Vizrt NDI AB.

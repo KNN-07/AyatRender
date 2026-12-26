@@ -1,5 +1,5 @@
 // Exercise the packaged path from the system USB socket to the tracking display.
-// An isolated Unix socket simulates a cable, without reading real device data.
+// The fake daemon must own its endpoint before we start the client.
 import assert from 'node:assert/strict'
 import { once } from 'node:events'
 import { mkdtemp, mkdir, rm } from 'node:fs/promises'
@@ -12,7 +12,7 @@ import executablePath from 'electron'
 import { WebSocket } from 'ws'
 import { createLink } from '../link/relay.mjs'
 
-if (process.platform === 'win32') throw Error('Run the USB simulation on a Unix host.')
+const windows = process.platform === 'win32'
 const profile = await mkdtemp(join(tmpdir(), 'ayat-usb-'))
 const path = join(profile, 'usbmuxd')
 const dir = join(import.meta.dirname, 'test-results')
@@ -79,7 +79,10 @@ const relay = createLink({
   },
 })
 try {
-  mux.listen(path)
+  // On Windows the device service has a fixed loopback port. If Apple Devices
+  // already owns it, abort before launching or communicating with that service.
+  if (windows) mux.listen(27015, '127.0.0.1')
+  else mux.listen(path)
   await once(mux, 'listening')
   relay.server.listen(8123, '127.0.0.1')
   await once(relay.server, 'listening')
@@ -92,7 +95,7 @@ try {
       '--user-data-dir=' + profile,
       '--enable-unsafe-swiftshader',
     ],
-    env: { ...process.env, USBMUXD_SOCKET_ADDRESS: 'UNIX:' + path },
+    env: windows ? process.env : { ...process.env, USBMUXD_SOCKET_ADDRESS: 'UNIX:' + path },
     timeout: 20000,
   })
   const page = await app.firstWindow()
@@ -161,6 +164,6 @@ try {
   wifi?.terminate()
   relay.close()
   for (const socket of sockets) socket.destroy()
-  mux.close()
+  if (mux.listening) mux.close()
   await rm(profile, { recursive: true, force: true })
 }

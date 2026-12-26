@@ -1,8 +1,33 @@
-# AyatLink relay
+# AyatLink connections
+
+**Auto** chooses USB when AyatLink supplies a valid frame, then uses configured Wi-Fi if you unplug. To force a path, choose **USB only** or **Wi-Fi only** in Face Lab and use the same choice or Auto on the phone. The desktop can change modes while running. Stop tracking before changing the phone preference.
+
+## Connect over USB
+
+1. Connect the unlocked iPhone or iPad with a data cable. Only [trust a computer](https://support.apple.com/en-us/109054) you recognize.
+2. Open AyatRender Desktop. For a browser instead, run `npm run usb` on the same computer as the browser and enable **Phone link** in Face Lab. This relay listens only on `127.0.0.1:8123` and rejects the LAN phone endpoint and other tracker sources.
+3. Select **iPhone → Connect → AyatLink**. Leave both ends on Auto, open AyatLink on the device and tap **Start tracking**. Keep it in the foreground. No IP address or pairing code is needed over the cable.
+4. Look for **USB · In use** in Face Lab. If you also want automatic network fallback, set up the LAN path below. In a browser use `npm run link` instead of `npm run usb` for both paths. Start just one relay.
+
+| System | USB support |
+| --- | --- |
+| macOS | The built-in device service normally provides `/var/run/usbmuxd`. Check Finder for the unlocked phone. |
+| Windows | Install Apple Devices and check that Apple Mobile Device Service is running. The local service uses TCP 27015. |
+| Linux | Install [usbmuxd](https://github.com/libimobiledevice/usbmuxd) and check access to the service and connected device. |
+
+A charge-only cable will not work. If the phone is detected but stays on **Waiting for Start**, check that both ends allow USB, unlock the phone and close other AyatRender windows using the cable. When several USB phones are connected, the first responding AyatLink sender wins. Stop the other phones to choose a specific one. Wi-Fi-synced devices are excluded from USB discovery.
+
+### How the cable works
+
+In the desktop app, the main process connects to the local device service and forwards validated tracking data through Electron IPC. It opens no LAN listener for USB. The browser relay uses the same reader for opted-in local clients. Unix installations can point `USBMUXD_SOCKET_ADDRESS` at an alternate local socket using `UNIX:/absolute/path`. TCP redirects are ignored. The Windows endpoint is fixed to loopback.
+
+The reader implements the [usbmuxd protocol](https://github.com/libimobiledevice/libusbmuxd) for device enumeration and direct connections to port 8124 on the phone. It does not run a port forwarding tool. AyatLink's [local handshake and heartbeat](../ios/README.md#usb) identify the expected application. They do not authenticate it. Use a trusted computer and device. The studio does not receive device serial numbers. Frames expire after 500 ms. A face-lost frame releases the facial controls without changing the selected transport. The reader retries after a dropped connection or stalled stream. See [dependency notices](USB-LICENSES.txt).
+
+## Wi-Fi and optional fallback
 
 Use **only on a trusted private LAN**. WebSocket and UDP traffic is unencrypted, including the pairing code and facial data. UDP tracking has no authentication. Anyone who can observe traffic may read it, and UDP sender addresses can be spoofed. Keep the relay behind a firewall, restrict inbound traffic to your phone and never expose its ports through a router or public tunnel. Keep the console and Studio pairing code off stream.
 
-## Connect a phone
+### Pair on the LAN
 
 1. Install the project dependencies from the repository root with `npm ci`. Run `npm run link` in its own terminal. Restarting the relay generates a new six-digit code.
 2. Open Studio from `npm run dev` or the built preview on the same PC. Use HTTP on `localhost` or `127.0.0.1`, port 4187 (development), 4173 (preview) or 4188 (desktop). Enable the relay in Face Lab.
@@ -47,7 +72,7 @@ Studio connects to `ws://127.0.0.1:8123/studio` from a supported loopback origin
 {"type":"status","hosts":["192.168.1.8"],"code":"123456","phone":false}
 ```
 
-Each Studio connection defaults to `phone`. The host field is required for external sources and ignored for `phone`.
+Each Studio connection defaults to `phone`. Browser clients request USB discovery with `{"type":"source","source":"phone","usb":true,"wifi":true}`. Use `"wifi":false` for USB only or `"usb":false` for Wi-Fi only. Cable status messages use `{"type":"usb","status":"connected"}` with states `searching`, `waiting`, `unavailable` and `connected`. Cable frames carry `"transport":"usb"`. The host field is required for external sources and ignored for `phone`.
 
 ```json
 {"type":"source","source":"vts","host":"192.168.1.24"}

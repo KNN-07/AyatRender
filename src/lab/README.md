@@ -13,7 +13,7 @@ Use case-sensitive input names such as `jawOpen`, `mouthClose`, `FaceAngleX`, `M
 
 Curves use piecewise linear interpolation on normalized coordinates from 0 to 1. Inversion flips the mapped height. Gain and offset apply in the input's units. Delay is 0–2000 ms. Smoothing runs from 0 (off) to 1 (strongest). The raw monitor shows inputs before curves. The output monitor shows clamped, delayed and smoothed results.
 
-Use `useLab()` in React, `getProfile()` for the current active profile outside React and `processLab(inputs, performance.now())` once per render frame. Network connections start disabled.
+Use `useLab()` in React, `getProfile()` for the current active profile outside React and `processLab(inputs, performance.now())` once per render frame. Network relays start disabled. Desktop checks for local USB devices automatically when AyatLink is selected in Auto or USB only mode.
 
 ## Working with profiles
 
@@ -24,7 +24,7 @@ Use `useLab()` in React, `getProfile()` for the current active profile outside R
 
 ## Sources and destinations
 
-1. For phone input run `npm run link` on the same computer as Studio. Select the source and turn on the phone link. Follow the [relay setup and pairing guide](../../link/README.md) on a trusted network. The Studio client connects only to `ws://127.0.0.1:8123/studio`.
+1. For a cabled phone, select AyatLink and Auto or USB only. Desktop detects it directly. In a browser, run `npm run usb` and enable Phone link. For Wi-Fi, start the LAN relay, enable Phone link and use the current pairing code. Follow the [transport guide](../../link/README.md). Auto prefers fresh USB samples, and falls back to configured Wi-Fi. Only the network path uses the local WebSocket relay in Desktop.
 2. Face forward with a relaxed expression and set neutral. Calibration subtracts position and angle offsets and rescales each expression's remaining travel. The phone sends yaw, pitch and roll in degrees, and position in metres. A 20 cm lateral or vertical movement and a 30 cm depth movement span one unit. A lost face or 500 ms without frames returns control to the local inputs. Microphone and hand signals remain available. When only standard webcam signals are supplied, Face Lab approximates jaw opening, smiles and blinks. Other unavailable blendshapes read as zero.
 3. To send to VTube Studio, start its local API, select its port in Face Lab, enable sending and allow the AyatRender Face Lab plugin. Port 8001 is also used by AyatRender's optional inbound bridge. If using both, assign VTube Studio another port. The client sends standard face and voice-volume inputs and enabled outputs. Raw sending adds pre-curve ARKit values. A named output takes priority over the same raw channel.
 4. [VTube Studio's plugin API](https://github.com/DenchiSoft/VTubeStudio#adding-new-tracking-parameters-custom-parameters) accepts 4–32 letters or digits for a custom parameter and allows 100 custom parameters per plugin. The client skips unsupported names and reports errors. Authorized tokens are stored locally by port. Profiles never contain tokens or network settings. Removing a Face Lab output stops its injection and leaves the VTube Studio parameter available for existing rigs.
