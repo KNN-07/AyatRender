@@ -96,10 +96,10 @@ try {
       '--enable-unsafe-swiftshader',
     ],
     env: windows ? process.env : { ...process.env, USBMUXD_SOCKET_ADDRESS: 'UNIX:' + path },
-    timeout: 20000,
+    timeout: 45000,
   })
   const page = await app.firstWindow()
-  page.setDefaultTimeout(15000)
+  page.setDefaultTimeout(45000)
   page.on('pageerror', (e) => errors.push(e.message))
   await page.waitForSelector('.record:enabled')
   const show = async () => {

@@ -21,7 +21,7 @@ AyatRender runs locally in a browser or as a desktop app. It uses the [Ayatsuri2
 
 ### Try it in your browser
 
-Use Node.js 24 or newer, npm and a desktop Chromium browser with WebGL 2.
+Use Node.js 24 or newer, npm and a desktop Chromium browser. WebGL 2 is recommended for streaming. A lower-resolution [software renderer](engine/README.md#software-rendering) handles systems without WebGL.
 
 ```sh
 git clone https://github.com/KNN-07/AyatRender.git

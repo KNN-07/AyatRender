@@ -1,3 +1,4 @@
+import { createSoftwareRenderer } from './software'
 import { fragment, vertex } from './shaders'
 import type { Material, Model, Runtime } from './runtime'
 
@@ -39,7 +40,7 @@ export async function createRenderer(runtime: Runtime, model: Model, images: Blo
     antialias: false,
     depth: false,
   })
-  if (!gl) throw new Error('WebGL 2 is unavailable. Enable hardware acceleration to render models.')
+  if (!gl) return createSoftwareRenderer(runtime, model, images)
   const dispose = () => gl.getExtension('WEBGL_lose_context')?.loseContext()
   try {
     let resolution = 0

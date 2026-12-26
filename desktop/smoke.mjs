@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdir, mkdtemp, rm, stat } from 'node:fs/promises'
+import { mkdir, mkdtemp, rm, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import executablePath from 'electron'
 import { _electron } from 'playwright'
@@ -12,11 +12,11 @@ const desktop = await _electron.launch({
   executablePath: process.env.AYAT_BINARY || executablePath, chromiumSandbox: true,
   args: [...(process.env.AYAT_BINARY ? [] : [import.meta.dirname]), '--user-data-dir=' + profile, '--use-fake-device-for-media-stream',
     '--enable-unsafe-swiftshader'],
-  timeout: 20000,
+  timeout: 45000,
 })
 try {
   const page = await desktop.firstWindow()
-  page.setDefaultTimeout(15000)
+  page.setDefaultTimeout(45000)
   page.on('console', msg => { if (msg.type() === 'error') console.error(msg.text()) })
   page.on('pageerror', console.error)
   const button = name => page.getByRole('button', { name, exact: true })
@@ -66,29 +66,39 @@ try {
   console.log('Opt-in shortcut and studio action passed')
 
   const photo = join(profile, 'stage.png')
+  // Slow software renderers can take more than five seconds to encode a
+  // 1080p frame. Wait for Electron to complete the download before reading it.
   await desktop.evaluate(({ session }, path) => {
-    session.defaultSession.once('will-download', (_event, item) => item.setSavePath(path))
+    globalThis.photoResult = new Promise(resolve => {
+      const timer = setTimeout(() => resolve('timed out'), 45000)
+      session.defaultSession.once('will-download', (_event, item) => {
+        item.setSavePath(path)
+        item.once('done', (_event, state) => {
+          clearTimeout(timer)
+          resolve(state)
+        })
+      })
+    })
   }, photo)
   await button('Take a photo').click()
-  for (let i = 0; i < 100; ++i) {
-    if (await stat(photo).catch(() => false)) break
-    await new Promise(resolve => setTimeout(resolve, 50))
-  }
-  assert.ok((await stat(photo)).size > 2000)
+  assert.equal(await desktop.evaluate(() => globalThis.photoResult), 'completed')
+  const png = await readFile(photo)
+  assert.equal(png.toString('hex', 0, 8), '89504e470d0a1a0a')
+  assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [1920, 1080])
   console.log('PNG export passed')
 
-  const licenseOpened = desktop.waitForEvent('window', { timeout: 8000 })
+  const licenseOpened = desktop.waitForEvent('window', { timeout: 20000 })
   await page.evaluate(() => { window.open('/engine/Ayatsuri2D-LICENSE.txt', '_blank', 'noreferrer') })
   const license = await licenseOpened
-  await license.waitForSelector('pre', { timeout: 6000 })
+  await license.waitForSelector('pre', { timeout: 20000 })
   assert.equal(await license.evaluate(() => typeof window.ayatDesktop), 'undefined')
   await license.close()
 
   const opened = desktop.waitForEvent('window', { timeout: 10000 })
   await button('Clean output window').click()
   const child = await opened
-  await child.waitForFunction(() => document.querySelector('canvas')?.width > 300, null, { timeout: 8000 })
-  await child.waitForFunction(() => getComputedStyle(document.querySelector('canvas')).webkitAppRegion === 'drag', null, { timeout: 2500 })
+  await child.waitForFunction(() => document.querySelector('canvas')?.width > 300, null, { timeout: 20000 })
+  await child.waitForFunction(() => getComputedStyle(document.querySelector('canvas')).webkitAppRegion === 'drag', null, { timeout: 12000 })
   assert.deepEqual(await child.evaluate(() => [
     document.title, document.body.children.length, typeof window.require, typeof window.ayatDesktop,
     getComputedStyle(document.querySelector('canvas')).webkitAppRegion,
@@ -108,6 +118,13 @@ try {
     .every(el => el.dataset.state === 'on'))
   for (const name of ['Camera tracking', 'Microphone tracking']) await button(name).click()
   console.log('Fake camera and microphone passed')
+} catch (error) {
+  const page = desktop.windows()[0]
+  if (page && !page.isClosed()) {
+    console.error('Studio status',await page.locator('.stage').innerText({timeout:3000}).catch(() => 'unavailable'))
+    console.error('GPU features',await desktop.evaluate(({app})=>app.getGPUFeatureStatus()).catch(()=>null))
+  }
+  throw error
 } finally {
   await desktop.close()
   await rm(profile, { recursive: true, force: true })

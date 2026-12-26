@@ -1,6 +1,6 @@
 # AyatRender browser engine
 
-The application serves `public/engine/ayatrender.wasm` directly. Running the app requires WebAssembly and WebGL 2 in the browser. Rust is only needed to rebuild the engine or generate the integration test fixtures.
+The application serves `public/engine/ayatrender.wasm` directly. The player requires WebAssembly. It prefers WebGL 2 and uses Canvas 2D when a WebGL device cannot be created. Rust is only needed to rebuild the engine or generate the integration test fixtures.
 
 ## Rebuild
 
@@ -20,6 +20,7 @@ After installing the app's npm dependencies and Playwright Chromium, run the fol
 ```sh
 cargo run --locked --example fixture
 node test.mjs
+AYAT_SOFTWARE=1 node test.mjs
 ```
 
 The fixture generator writes a small original rig to `target/fixture` in AOM and MOC3 formats. The Chromium test runs the public WASM against both versions. It checks texture lookup, clipping by a hidden mesh, offscreen compositing, parameter changes, expressions, motion looping, physics, disposal and malformed inputs. Playwright intercepts the test requests locally.
@@ -31,6 +32,10 @@ The fixture generator writes a small original rig to `target/fixture` in AOM and
 Each rig owns a WASM instance and a private WebGL 2 canvas. The Rust bridge imports the payload and sidecars, reports static geometry and metadata once, then exposes typed buffers for each frame. The host writes parameter values, using authored defaults for omitted values. The bridge applies animation, expressions and optional physics before evaluating the puppet. Render with elapsed seconds on a transformed 2D context. The model canvas is centered on the local origin and is 1000 units tall. Pass an empty motion name to stop or a null expression to return to neutral. Dispose of the rig when replacing it.
 
 The renderer uses premultiplied textures, mask surfaces and offscreen layers. It caps the private render target at 2048 by 1440 pixels and allows up to 16 nested offscreen layers. The host controls output dimensions, effects and the scene transform. Motion audio, user-data events, pose3 part switching and editor compositions are outside this bridge.
+
+## Software rendering
+
+When WebGL 2 is unavailable at startup, the CPU path rasterizes the same textured triangles and masks from the WASM player. It uses a render surface of up to 960 × 640 pixels per rig, nearest-neighbor texture samples and Canvas 2D blending. Advanced blend modes and edge filtering can differ from the GPU path. The final stage still uses the chosen output dimensions. Expect a lower frame rate in software, particularly with several models. A working GPU is recommended for streaming.
 
 ## Credits
 

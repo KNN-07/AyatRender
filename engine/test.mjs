@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises'
 import { stripTypeScriptTypes } from 'node:module'
 import assert from 'node:assert/strict'
 
-const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] })
+const browser = await chromium.launch({ args: [process.env.AYAT_SOFTWARE ? '--disable-webgl' : '--enable-unsafe-swiftshader'] })
 try {
   const page = await browser.newPage()
   const errors = []
