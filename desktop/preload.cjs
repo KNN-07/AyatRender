@@ -11,6 +11,12 @@ if (process.isMainFrame && location.href === 'http://127.0.0.1:4188/') {
   }
   contextBridge.exposeInMainWorld('ayatDesktop', {
     platform: process.platform,
+    watchUsb(enabled) {
+      ipcRenderer.send('usb:watch',enabled)
+    },
+    onUsb(callback) {
+      return listen('usb:data',callback)
+    },
     syncShortcuts(bindings) {
       ipcRenderer.send('studio:shortcuts', bindings)
     },

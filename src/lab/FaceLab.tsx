@@ -1,9 +1,9 @@
 import { memo, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import type { CSSProperties, KeyboardEvent, PointerEvent as ReactPointerEvent, ReactNode } from 'react'
 import {
-  Activity, ArrowDown, ArrowLeft, ArrowUp, Check, Copy, CopyPlus, Crosshair, Download, Eye, EyeOff, FlipHorizontal2, Plus,
+  Activity, ArrowDown, ArrowLeft, ArrowUp, Check, ChevronRight, Copy, CopyPlus, Crosshair, Download, Eye, EyeOff, FlipHorizontal2, Plus,
   Radio, Redo2, RotateCcw, Save, ScanFace, Search, Send, Sigma, SlidersHorizontal, Smartphone, Trash2,
-  TriangleAlert, Undo2, Upload, X, Layers,
+  TriangleAlert, Undo2, Upload, Usb, Wifi, X, Layers,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { rangeOf } from '../animation'
@@ -11,7 +11,7 @@ import { compile } from './formula'
 import { useStudio } from '../studio'
 import { getLabState, lab, useLab } from './index'
 import { builtins, validKey } from './profiles'
-import type { Curve, LabSettings, LabState, Output, Profile, Signals, Source } from './types'
+import type { Curve, LabSettings, LabState, Output, Profile, Signals, Source, Transport } from './types'
 import './lab.css'
 
 type Tab = 'connect' | 'inputs' | 'outputs' | 'send' | 'profiles'
@@ -495,7 +495,7 @@ function Monitor({ state, live, region }: { state: LabState; live: boolean; regi
           <button type="button" aria-pressed={view === 'raw'} onClick={() => setView('raw')}>Input</button>
           <button type="button" aria-pressed={view === 'outputs'} onClick={() => setView('outputs')}>Output</button>
         </div>
-        {!live && <p className="fl-stage-note">{state.phone && state.settings.source === 'phone' ? 'Phone connected. No face in view.' : 'No face tracked. Showing idle motion.'}</p>}
+        {!live && <p className="fl-stage-note">{phonePaired(state) ? 'Phone connected. No face in view.' : 'No face tracked. Showing idle motion.'}</p>}
       </div>
       <dl className="fl-pose">
         {pose.map(([label, name]) => (
@@ -530,12 +530,36 @@ const sources: { id: Source; name: string; detail: string; port: number; steps: 
 const privateAddress = (host: string) => /^(10(\.\d{1,3}){3}|192\.168(\.\d{1,3}){2}|172\.(1[6-9]|2\d|3[01])(\.\d{1,3}){2})$/.test(host)
   && host.split('.').every(part => Number(part) < 256) && !/\.(0|255)$/.test(host)
 
-function linkStatus(state: LabState): { tone: 'off' | 'wait' | 'on'; text: string } {
-  if (!state.settings.link) return { tone: 'off', text: 'Phone link off' }
-  if (!state.connected) return { tone: 'wait', text: 'Connecting to link service' }
-  if (state.tracking) return { tone: 'on', text: state.fps ? `Tracking at ${Math.round(state.fps)} fps` : 'Tracking' }
-  if (state.settings.source !== 'phone') return { tone: 'wait', text: 'Waiting for face data' }
-  return { tone: 'wait', text: state.phone ? 'Phone connected, no face' : 'Waiting for your phone' }
+const isDesktop = () => !!window.ayatDesktop
+
+// A phone counts only on a path the current mode is allowed to use.
+const usbPaired = ({ settings, usb }: LabState) => settings.source === 'phone' && settings.transport !== 'wifi' && usb === 'connected'
+const wifiPaired = ({ settings, phone }: LabState) => settings.source === 'phone' && settings.transport !== 'usb' && phone
+const phonePaired = (state: LabState) => usbPaired(state) || wifiPaired(state)
+
+type Status = { tone: 'off' | 'wait' | 'on'; text: string }
+
+function linkStatus(state: LabState): Status {
+  const { settings, usb, activeTransport } = state
+  const own = settings.source === 'phone'
+  if (state.tracking) {
+    const path = own && activeTransport ? activeTransport === 'usb' ? ' over USB' : ' over Wi-Fi' : ''
+    return { tone: 'on', text: `Tracking${path}${state.fps ? ` at ${Math.round(state.fps)} fps` : ''}` }
+  }
+  // The desktop app reads USB itself. In a browser every path runs through the link service.
+  const direct = isDesktop() && own && settings.transport !== 'wifi'
+  if (!direct && !settings.link) return { tone: 'off', text: 'Phone link off' }
+  if (!direct && !state.connected) return { tone: 'wait', text: 'Connecting to link service' }
+  if (!own) return { tone: 'wait', text: 'Waiting for face data' }
+  if (phonePaired(state)) return { tone: 'wait', text: `${usbPaired(state) ? 'USB' : 'Wi-Fi'} connected, no face` }
+  if (settings.transport === 'wifi') return { tone: 'wait', text: state.usbOnly ? 'Link service is USB only' : 'Waiting for your phone' }
+  if (usb === 'waiting') return { tone: 'wait', text: 'Tap Start in AyatLink' }
+  const fallback = settings.transport === 'auto' && settings.link && state.connected && !state.usbOnly
+  if (fallback && (usb === 'unavailable' || usb === 'off')) return { tone: 'wait', text: 'Waiting for your phone on Wi-Fi' }
+  if (usb === 'unavailable') return { tone: 'wait', text: 'USB support missing' }
+  if (usb === 'off') return { tone: 'off', text: 'USB detection off' }
+  // Searching runs in the background on desktop, so an empty port isn't something to fix.
+  return { tone: settings.link ? 'wait' : 'off', text: fallback ? 'Waiting for USB or Wi-Fi' : 'Waiting for a USB cable' }
 }
 
 function HostField({ value, onChange }: { value: string; onChange: (host: string) => void }) {
@@ -583,15 +607,135 @@ function PairCode({ code, paired }: { code: string; paired: boolean }) {
   )
 }
 
+const transports: { id: Transport; name: string; hint: string }[] = [
+  { id: 'auto', name: 'Auto', hint: 'Uses USB whenever a phone is plugged in, and falls back to Wi-Fi if you set it up.' },
+  { id: 'usb', name: 'USB only', hint: 'Tracks over the cable and never uses Wi-Fi.' },
+  { id: 'wifi', name: 'Wi-Fi only', hint: 'Tracks over Wi-Fi, even with a cable plugged in.' },
+]
+
+function usbRoute(state: LabState): Status {
+  if (!isDesktop() && !state.settings.link) return { tone: 'off', text: 'Starts with the phone link' }
+  if (!isDesktop() && !state.connected) return { tone: 'wait', text: 'Connecting to the link service' }
+  switch (state.usb) {
+    case 'connected': return { tone: 'on', text: state.activeTransport === 'usb' && state.tracking ? 'Tracking' : 'Connected' }
+    case 'waiting': return { tone: 'wait', text: 'Phone found. Waiting for Start in AyatLink' }
+    case 'searching': return { tone: 'off', text: 'Waiting for a cable' }
+    case 'unavailable': return { tone: 'wait', text: 'Apple USB support not found' }
+    case 'off': return { tone: 'off', text: 'Not running' }
+  }
+}
+
+function wifiRoute(state: LabState): Status {
+  if (!state.settings.link) return { tone: 'off', text: 'Off' }
+  if (!state.connected) return { tone: 'wait', text: 'Connecting to the link service' }
+  if (state.usbOnly) return { tone: 'off', text: 'Off. The link service is USB only' }
+  if (!state.phone) return { tone: 'off', text: 'Waiting for your phone' }
+  if (state.activeTransport === 'usb') return { tone: 'on', text: 'Paired, on standby' }
+  return { tone: 'on', text: state.activeTransport === 'wifi' && state.tracking ? 'Tracking' : 'Connected' }
+}
+
+function TransportPicker({ state }: { state: LabState }) {
+  const { transport } = state.settings
+  const id = useId()
+  const routes = [
+    { id: 'usb', name: 'USB', icon: Usb, status: usbRoute(state) },
+    { id: 'wifi', name: 'Wi-Fi', icon: Wifi, status: wifiRoute(state) },
+  ].filter(route => transport === 'auto' || transport === route.id)
+  return (
+    <div className="fl-transport">
+      <div className="fl-modes" role="radiogroup" aria-label="Connection" aria-describedby={id}>
+        {transports.map(({ id: mode, name }) => (
+          <label key={mode}>
+            <input type="radio" name="fl-transport" checked={transport === mode} onChange={() => lab.configure({ transport: mode })} />
+            <span>{name}</span>
+          </label>
+        ))}
+      </div>
+      <p id={id} className="fl-hint">{transports.find(({ id: mode }) => mode === transport)?.hint}</p>
+      <ul className="fl-routes" aria-label="Connection status">
+        {routes.map(({ id: route, name, icon: Icon, status }) => (
+          <li key={route} data-tone={status.tone} data-active={state.activeTransport === route || undefined}>
+            <Icon size={17} /><strong>{name}</strong><span>{status.text}</span>
+            {state.activeTransport === route && <em>In use</em>}
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
+function UsbProblem() {
+  const platform = window.ayatDesktop?.platform
+  const windows = 'install Apple Devices from the Microsoft Store', linux = 'install and start usbmuxd'
+  const fix = platform === 'win32' ? `To use USB, ${windows}`
+    : platform === 'linux' ? `To use USB, ${linux}`
+    : platform ? 'This computer’s Apple USB service isn’t responding. Restart the computer'
+    : `To use USB on Windows, ${windows}. On Linux, ${linux}`
+  return <p className="fl-problem">{fix}. Then reconnect the cable.</p>
+}
+
+function Pairing({ state }: { state: LabState }) {
+  const { hosts, code, phone } = state
+  return (
+    <div className="fl-pair">
+      <div><span>{hosts.length > 1 ? 'Addresses' : 'Address'}</span><Hosts hosts={hosts} /></div>
+      <div><span>{phone ? 'Paired' : 'Code'}</span>{code ? <PairCode code={code} paired={phone} /> : <p>Waiting for a code</p>}</div>
+    </div>
+  )
+}
+
+const pairText = (hosts: string[]) => `On the same Wi-Fi, open AyatLink on your phone and enter ${hosts.length > 1 ? 'the address on your phone’s network' : 'this address'} and the code.`
+const relayText = 'In the AyatRender menu, enable AyatLink phone relay (LAN).'
+const wifiWarning = 'Use a trusted Wi-Fi network. Face data is sent unencrypted.'
+
+function LinkSwitch({ state }: { state: LabState }) {
+  const { link } = state.settings
+  return <Switch label={!link ? 'Off' : state.connected ? 'Connected to the link service' : 'Connecting…'} name="Phone link" checked={link} onChange={next => lab.configure({ link: next })} />
+}
+
+function WifiFallback({ state }: { state: LabState }) {
+  const desktop = isDesktop()
+  const [open, setOpen] = useState(!desktop || state.settings.link)
+  const connected = state.settings.link && state.connected
+  return (
+    <details className="fl-fallback" open={open} onToggle={event => setOpen(event.currentTarget.open)}>
+      <summary><ChevronRight size={16} /><strong>Wi-Fi fallback</strong><small>Optional</small></summary>
+      <div>
+        {desktop && <>
+          <p>{relayText} Then turn on the phone link.</p>
+          <LinkSwitch state={state} />
+        </>}
+        <p className="fl-quiet">{wifiWarning}</p>
+        {connected && state.usbOnly ? <>
+          <p>This link service is USB only. To add Wi-Fi, stop it and run this instead.</p>
+          <Command text="npm run link" />
+        </> : connected ? <>
+          <p>{pairText(state.hosts)}</p>
+          <Pairing state={state} />
+          <p className="fl-quiet">If the phone can’t connect, allow TCP port 8123 from it in this computer’s firewall.</p>
+        </> : <p className="fl-quiet">The address and code appear here once the link connects.</p>}
+      </div>
+    </details>
+  )
+}
+
 function Connect({ state }: { state: LabState }) {
-  const { settings, tracking, hosts, code } = state
+  const { settings, tracking, hosts, usb } = state
   const [picked, setPicked] = useState(settings.source)
   useEffect(() => setPicked(settings.source), [settings.source])
+  const desktop = isDesktop()
   const source = sources.find(entry => entry.id === picked) ?? sources[0]
   const own = source.id === 'phone'
+  const cable = own && settings.transport !== 'wifi'
   const connected = settings.link && state.connected
-  const phoneReady = own ? connected && state.phone : privateAddress(settings.host) && settings.source === picked
+  // A service started for USB alone can't take a phone over the network.
+  const wrongService = connected && state.usbOnly && !cable
+  const serviceReady = connected && !wrongService
+  const linkReady = cable && desktop || serviceReady
+  const phoneReady = own ? phonePaired(state) && linkReady : privateAddress(settings.host) && settings.source === picked
   const live = tracking && settings.source === picked
+  const onWifi = state.activeTransport === 'wifi'
+  const usbFound = usb === 'waiting' || usb === 'connected'
   const step = (done: boolean, ready: boolean) => done ? 'done' : ready ? 'now' : 'next'
   const pick = (id: Source) => {
     setPicked(id)
@@ -616,39 +760,54 @@ function Connect({ state }: { state: LabState }) {
 
       <section aria-labelledby="fl-link-title">
         <h3 id="fl-link-title">Connect {source.name}</h3>
+        {own && <TransportPicker state={state} />}
         <ol className="fl-steps">
-          <li data-state={step(connected, true)}>
-            <h4>Start the link service</h4>
-            <p>{window.ayatDesktop ? 'In the AyatRender menu, enable AyatLink phone relay (LAN).' : 'Run this in the AyatRender folder and leave it open.'} Use a trusted Wi-Fi network. Face data is sent unencrypted.</p>
-            {!window.ayatDesktop && <Command text="npm run link" />}
-          </li>
-          <li data-state={step(connected, true)}>
-            <h4>Turn on the phone link</h4>
-            <Switch label={!settings.link ? 'Off' : connected ? 'Connected to the link service' : 'Connecting…'} name="Phone link" checked={settings.link} onChange={link => lab.configure({ link })} />
-          </li>
-          <li data-state={step(phoneReady, connected)}>
+          {!(cable && desktop) && <>
+            <li data-state={step(serviceReady, true)}>
+              <h4>Start the link service</h4>
+              {wrongService && <p className="fl-problem">The running service is USB only. Stop it, then run the command below.</p>}
+              <p>{desktop ? relayText : 'Run this in the AyatRender folder and leave it open.'} {cable ? 'It finds a phone on USB by itself.' : wifiWarning}</p>
+              {!desktop && <Command text={cable && settings.transport === 'usb' ? 'npm run usb' : 'npm run link'} />}
+              {cable && settings.transport === 'auto' && <p className="fl-quiet">Don’t need Wi-Fi? Run <code>npm run usb</code> instead to stay off your network.</p>}
+            </li>
+            <li data-state={step(connected, true)}>
+              <h4>Turn on the phone link</h4>
+              <LinkSwitch state={state} />
+            </li>
+          </>}
+          {cable ? <>
+            <li data-state={step(linkReady && usbFound, linkReady && !onWifi)}>
+              <h4>Plug in your iPhone or iPad</h4>
+              <p>Use a data cable. Unlock the phone, and tap Trust if it asks.</p>
+              {linkReady && usb === 'unavailable' && <UsbProblem />}
+              {linkReady && usb === 'searching' && !onWifi && <p className="fl-quiet">Not detected? Some cables only charge. Try another cable or port.</p>}
+            </li>
+            <li data-state={step(linkReady && usb === 'connected', linkReady && usb === 'waiting')}>
+              <h4>Tap Start in AyatLink</h4>
+              <p>Keep AyatLink open and the phone unlocked. USB needs no address or code.</p>
+            </li>
+          </> : <li data-state={step(phoneReady, serviceReady)}>
             {own ? <>
               <h4>Pair AyatLink</h4>
-              <p>On the same Wi-Fi, open AyatLink on your phone and enter {hosts.length > 1 ? 'the address on your phone’s network' : 'this address'} and the code.</p>
-              {connected ? <div className="fl-pair">
-                <div><span>{hosts.length > 1 ? 'Addresses' : 'Address'}</span><Hosts hosts={hosts} /></div>
-                <div><span>{state.phone ? 'Paired' : 'Code'}</span>{code ? <PairCode code={code} paired={state.phone} /> : <p>Waiting for a code</p>}</div>
-              </div> : <p className="fl-quiet">The address and code appear here once the link is on.</p>}
+              <p>{pairText(hosts)}</p>
+              {serviceReady ? <Pairing state={state} /> : <p className="fl-quiet">The address and code appear here once the link connects.</p>}
             </> : <>
               <h4>Set up {source.name}</h4>
               {source.steps.map(text => <p key={text}>{text}</p>)}
-              {source.id === 'meow' && (connected ? <Hosts hosts={hosts} /> : <p className="fl-quiet">This computer’s address appears here once the link is on.</p>)}
+              {source.id === 'meow' && (serviceReady ? <Hosts hosts={hosts} /> : <p className="fl-quiet">This computer’s address appears here once the link is on.</p>)}
               <p>Then enter the phone’s address, shown in its Wi-Fi settings.</p>
               <HostField key={source.id} value={settings.host} onChange={host => lab.configure({ source: source.id, host })} />
             </>}
-          </li>
-          <li data-state={step(live, phoneReady && connected)}>
+          </li>}
+          <li data-state={step(live, phoneReady && linkReady)}>
             <h4>Check tracking</h4>
             {live ? <p className="fl-good" role="status"><Check size={15} />Face tracking is live. Set your neutral pose next.</p>
-              : <p className="fl-quiet" role="status">{phoneReady && connected ? 'Waiting for your face. ' : 'The preview moves with you when tracking starts. '}
-                If nothing arrives, allow {own ? 'TCP' : 'UDP'} port {source.port} from your phone in this computer’s firewall.</p>}
+              : <p className="fl-quiet" role="status">{phoneReady && linkReady ? 'Waiting for your face. ' : 'The preview moves with you when tracking starts. '}
+                {cable ? phoneReady && 'Look at the phone’s front camera.'
+                  : `If nothing arrives, allow ${own ? 'TCP' : 'UDP'} port ${source.port} from your phone in this computer’s firewall.`}</p>}
           </li>
         </ol>
+        {cable && settings.transport === 'auto' && <WifiFallback state={state} />}
       </section>
     </div>
   )
@@ -1272,7 +1431,7 @@ export default function FaceLab({ onClose }: { onClose: () => void }) {
   const state: LabState = { ...current, outputs: held.current.outputs, errors: held.current.errors }
   const live = useStudio().face || state.tracking
   const { profile, presets } = state
-  const [tab, setTab] = useState<Tab>(state.settings.link ? 'inputs' : 'connect')
+  const [tab, setTab] = useState<Tab>(state.settings.link || state.activeTransport ? 'inputs' : 'connect')
   const [input, setInput] = useState('')
   const dialog = useRef<HTMLDialogElement>(null)
   const latest = useRef(profile)

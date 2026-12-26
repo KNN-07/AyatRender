@@ -1,28 +1,30 @@
 import { useSyncExternalStore } from 'react'
 import { builtins, object, readProfile, validKey } from './profiles.ts'
-import { inputNames, processor, readFrame, vmcValues } from './processing.ts'
+import { PhoneInputs } from './phone.ts'
+import { inputNames, processor, vmcValues } from './processing.ts'
 import { connectVts } from './vts.ts'
-import type { Lab, LabSettings, LabState, Profile, Signals } from './types.ts'
+import type { Lab, LabSettings, LabState, Profile, Signals, UsbStatus } from './types.ts'
 
 export { blendShapes } from './profiles.ts'
 
 const storageKey = 'ayat.faceLab.v1'
 const defaults: LabSettings = {
-  link: false, source: 'phone', host: '', vmc: false, vmcPort: 39539,
+  transport: 'auto',link: false, source: 'phone', host: '', vmc: false, vmcPort: 39539,
   vts: false, vtsPort: 8001, sendRaw: false,
 }
 function settingsFor(patch: Partial<LabSettings>) {
-  const { link, source, host, vmc, vts, vtsPort, sendRaw } = { ...defaults, ...patch }
+  const { transport,link, source, host, vmc, vts, vtsPort, sendRaw } = { ...defaults, ...patch }
   if (![link, vmc, vts, sendRaw].every(v => typeof v === 'boolean') ||
+    !['auto','usb','wifi'].includes(transport) ||
     !['phone', 'ifacial', 'meow', 'facemotion', 'vts'].includes(source) ||
     typeof host !== 'string' || host.length > 255 || !Number.isInteger(vtsPort) || vtsPort < 1 || vtsPort > 65535)
     throw Error('Check the tracking source and VTube Studio port.')
-  return { link, source, host, vmc, vmcPort: 39539, vts, vtsPort, sendRaw }
+  return { transport,link, source, host, vmc, vmcPort: 39539, vts, vtsPort, sendRaw }
 }
 
 function initial(): LabState {
   const state: LabState = {
-    settings: defaults, profile: builtins[0], presets: [...builtins], inputs: inputNames,
+    usb:'off',usbOnly:false,activeTransport:null,settings: defaults, profile: builtins[0], presets: [...builtins], inputs: inputNames,
     raw: {}, outputs: {}, errors: {}, hosts: [], code: '', connected: false, phone: false,
     tracking: false, fps: 0, vtsConnected: false, error: '',
   }
@@ -64,20 +66,40 @@ function report(error: string) {
 function persist() {
   if (typeof window === 'undefined') return
   try {
-    const { source, host, vtsPort, sendRaw } = state.settings
+    const { transport,source, host, vtsPort, sendRaw } = state.settings
     localStorage.setItem(storageKey, JSON.stringify({
       profile: state.profile, presets: state.presets.slice(builtins.length),
-      settings: { source, host, vtsPort, sendRaw },
+      settings: { transport,source, host, vtsPort, sendRaw },
     }))
   } catch { report('Face Lab changes are in memory only. Check browser storage.') }
 }
 
 let process = processor(state.profile)
 let latest: Signals | undefined, center: Signals | undefined
-let lastFrame = -Infinity, lastStats = -Infinity, frameStart = 0, frames = 0, fps = 0
+let lastStats = -Infinity, frameStart = 0, frames = 0, fps = 0
 let sampled: Signals | undefined
 let socket: WebSocket | undefined, vts: ReturnType<typeof connectVts> | undefined
-const timeoutMs = 500
+const phoneInputs=new PhoneInputs()
+const desktop=typeof window==='undefined'?undefined:window.ayatDesktop
+const wantsUsb=()=>state.settings.source==='phone'&& state.settings.transport!=='wifi'
+const usbStates:UsbStatus[]=['off','unavailable','searching','waiting','connected']
+function setUsb(usb:UsbStatus){
+  if(usb!=='connected')phoneInputs.clear('usb')
+  if(usb!==state.usb)publish({usb})
+}
+export function startDesktopUsb(){
+  if(!desktop)return ()=>{}
+  const remove=desktop.onUsb(message=>{
+    if(wantsUsb() && object(message))receiveUsb(message)
+  })
+  desktop.watchUsb(wantsUsb())
+  return ()=>{remove();desktop.watchUsb(false)}
+}
+function receiveUsb(data:Record<string,unknown>){
+  if(!wantsUsb())return
+  if(data.type==='usb' && usbStates.includes(data.status as UsbStatus))setUsb(data.status as UsbStatus)
+  if(data.type==='frame'&&data.transport==='usb')phoneInputs.push('usb',data,performance.now())
+}
 
 function reset() {
   process = processor(state.profile)
@@ -97,36 +119,39 @@ function receive(data: Record<string, unknown>) {
     const { hosts, code, phone } = data
     if (Array.isArray(hosts) && hosts.every(h => typeof h === 'string') &&
       typeof code === 'string' && typeof phone === 'boolean') {
-      if (!phone && state.settings.source === 'phone') dropFrame()
-      publish({ hosts, code, phone, connected: true })
+      if (!phone)phoneInputs.clear('wifi')
+      publish({ hosts, code, phone, connected: true, usbOnly:data.usbOnly===true })
     }
     return
   }
-  if (data.type !== 'frame') return
-  if (data.face === false) return dropFrame()
-  const sample = readFrame(data)
-  if (!sample) return
-  const now = performance.now()
-  if (now - lastFrame > timeoutMs) dropFrame()
-  if (!latest) {
-    frameStart = now
-    reset()
+  if(data.type==='usb'||data.transport==='usb'){
+    if(!desktop)receiveUsb(data)
+    return
   }
-  lastFrame = now
-  latest = sample
+  if (data.type !== 'frame' || state.usbOnly) return
+  const {source,transport}=state.settings
+  if(source!=='phone')phoneInputs.push('external',data,performance.now())
+  else if(transport!=='usb') phoneInputs.push('wifi',data,performance.now())
 }
 
 function setSource() {
-  const { source, host } = state.settings
-  if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ type: 'source', source, host }))
+  const { source, host,transport } = state.settings
+  if(socket?.readyState!==WebSocket.OPEN)return
+  const options=source==='phone'?{usb:!desktop&&wantsUsb(),wifi:transport!=='usb'}:{}
+  socket.send(JSON.stringify({ type: 'source', source, host,...options }))
 }
 function disconnect() {
   const previous = socket
   socket = undefined
   previous?.close()
-  dropFrame()
-  center = undefined
-  publish({ connected: false, phone: false, hosts: [], code: '' })
+  phoneInputs.clear('external')
+  phoneInputs.clear('wifi')
+  if(!desktop)setUsb('off')
+  if(!desktop||state.activeTransport!=='usb'){
+    dropFrame()
+    center = undefined
+  }
+  publish({ connected: false, phone: false, hosts: [], code: '',usbOnly:false })
 }
 function connect() {
   const ws = new WebSocket('ws://127.0.0.1:8123/studio')
@@ -149,7 +174,7 @@ function connect() {
     publish({ settings: { ...state.settings, link: false, vmc: false },
       error: typeof window!=='undefined' && window.ayatDesktop
         ? 'Enable the AyatLink phone relay in the AyatRender menu, then turn on Phone link again.'
-        : 'AyatLink disconnected. Run npm run link and enable the link again.' })
+        : 'AyatLink disconnected. Start npm run usb for cable only or npm run link for USB and Wi-Fi, then enable Phone link.' })
   }
 }
 
@@ -166,15 +191,25 @@ export const lab: Lab = {
     try { settings = settingsFor({ ...previous, ...patch }) }
     catch (e) { return report((e as Error).message) }
     publish({ settings, error: '' })
+    const changedSource=settings.source!==previous.source||settings.host!==previous.host
+    const changedTransport=settings.transport!==previous.transport
+    if(changedSource){
+      phoneInputs.clear()
+      center=undefined
+      dropFrame()
+    }
+    if(changedSource||changedTransport){
+      if(!wantsUsb())setUsb('off')
+      if(settings.transport==='usb')phoneInputs.clear('wifi')
+      desktop?.watchUsb(wantsUsb())
+    }
     if (previous.link !== settings.link) {
       if (!settings.link) disconnect()
       else {
         try { connect() }
         catch { publish({ settings: { ...settings, link: false }, error: 'Could not open Ayat Link.' }) }
       }
-    } else if (settings.link && (settings.source !== previous.source || settings.host !== previous.host)) {
-      dropFrame()
-      center = undefined
+    } else if(settings.link&&(changedSource||changedTransport)){
       setSource()
     }
     if (previous.vts !== settings.vts || previous.vtsPort !== settings.vtsPort) {
@@ -213,7 +248,7 @@ export const lab: Lab = {
     persist()
   },
   calibrate() {
-    if (!latest || performance.now() - lastFrame > timeoutMs) return report('Track a face with Ayat Link before calibrating.')
+    if (!latest || !currentPhone(performance.now()).face) return report('Track a face with Ayat Link before calibrating.')
     center = latest
     reset()
     report('')
@@ -243,8 +278,22 @@ export const lab: Lab = {
   clearError() { report('') },
 }
 
+function currentPhone(now:number){
+  return phoneInputs.current(state.settings.transport,state.settings.source==='phone',now)
+}
 export function processLab(inputs: Signals, now: number): { values: Signals, tracking: boolean } {
-  if (latest && now - lastFrame > timeoutMs) dropFrame()
+  const {transport,face}=currentPhone(now)
+  if(state.activeTransport!==transport){
+    center=undefined
+    dropFrame()
+    publish({activeTransport:transport})
+  }
+  if(!face && latest)dropFrame()
+  if(face && !latest){
+    frameStart=now
+    reset()
+  }
+  latest=face
   // Measure frames used for rendering. A burst of queued network messages
   // represents a single new pose when it arrives between animation frames.
   if (latest && latest !== sampled) {

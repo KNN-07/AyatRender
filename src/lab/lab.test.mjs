@@ -140,7 +140,7 @@ test('runtime, local persistence and opt-in transports', async t => {
   const link = Socket.sockets[0]
   assert.equal(link.url, 'ws://127.0.0.1:8123/studio')
   link.open()
-  assert.deepEqual(link.messages[0], { type: 'source', source: 'phone', host: '' })
+  assert.deepEqual(link.messages[0], { type: 'source', source: 'phone', host: '',usb:true,wifi:true })
   link.receive({ type: 'status', phone: true, hosts: ['192.168.0.8'], code: '123456' })
   assert.equal(getLabState().code, '123456')
   const frame = { type: 'frame', face: true, rotation: [12, -3, 4], position: [0.1, 0, 0],
@@ -233,7 +233,7 @@ test('live AyatLink relay delivers paired device frames and releases the face on
     const { once } = await import('node:events')
     const { WebSocket } = await import('ws')
     const { createLink } = await import('../../link/relay.mjs')
-    const relay = createLink()
+    const relay = createLink({watch:()=>()=>{}})
     relay.server.listen(0, '127.0.0.1')
     await once(relay.server, 'listening')
     const base = 'ws://127.0.0.1:' + relay.server.address().port

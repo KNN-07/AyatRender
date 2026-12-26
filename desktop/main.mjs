@@ -1,4 +1,5 @@
 import { app, BrowserWindow, dialog, globalShortcut, Menu, shell } from 'electron'
+import { bindUsb } from './usb.mjs'
 import { bindOutputs } from './outputs.mjs'
 import { join } from 'node:path'
 import { origin, serveStudio } from './server.mjs'
@@ -10,7 +11,7 @@ const preferences = {
   sandbox: true, contextIsolation: true, nodeIntegration: false,
   backgroundThrottling: false, webSecurity: true,
 }
-let studio, output, server, outputs
+let studio, output, server, outputs, stopUsb
 let bindings = {}
 let globals = false
 let report = { active: [], skipped: [] }
@@ -167,10 +168,14 @@ app.whenReady().then(async () => {
   studio = new BrowserWindow({
     width: 1440, height: 920, minWidth: 960, minHeight: 640,
     backgroundColor: '#19191c',
+    ...(process.platform === 'darwin' ? {} : {
+      icon: app.isPackaged ? join(process.resourcesPath, '../docs/brand/icon.png') : join(import.meta.dirname, '../docs/brand/icon.png'),
+    }),
     webPreferences: { ...preferences, preload: join(import.meta.dirname, 'preload.cjs') },
   })
   const web = studio.webContents
   configureOutput(web)
+  stopUsb = bindUsb(web, home)
   outputs = bindOutputs(web,home,app.isPackaged)
   configureSession(web)
   web.ipc.on('studio:shortcuts', (event, value) => {
@@ -193,6 +198,7 @@ app.whenReady().then(async () => {
 })
 
 app.on('will-quit', () => {
+  stopUsb?.()
   outputs?.shutdown()
   globalShortcut.unregisterAll()
   for (const stop of services.values()) stop()

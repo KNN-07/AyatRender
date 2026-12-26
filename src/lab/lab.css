@@ -167,6 +167,19 @@
 .fl-sources :checked + span strong { color: var(--fl-accent-hi); }
 .fl-sources :checked + span small, .fl-sources :checked ~ em { color: var(--fl-soft); }
 .fl-sources em { color: var(--fl-faint); font-size: 11.5px; font-style: normal; }
+.fl-transport { display: grid; gap: 10px; max-width: 520px; margin: 12px 0 24px; }
+.fl-modes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px; padding: 3px; border-radius: 10px; background: var(--fl-bg); }
+.fl-modes label { position: relative; display: grid; place-items: center; min-height: 34px; padding: 0 8px; border-radius: 8px; color: var(--fl-soft); font-weight: 600; white-space: nowrap; cursor: pointer; transition: background .15s, color .15s; }
+.fl-modes label:hover { background: var(--fl-raised); color: var(--fl-text); }
+.fl-modes label:has(:checked) { background: var(--fl-accent-wash); color: var(--fl-accent-hi); }
+.fl-modes label:has(:focus-visible) { outline: 2px solid var(--fl-accent-hi); }
+.fl-modes input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.fl-routes { border-top: 1px solid var(--fl-line); }
+.fl-routes li { display: grid; grid-template-columns: 17px 44px minmax(0, 1fr) auto; align-items: center; gap: 10px; min-height: 40px; padding: 8px 4px; border-bottom: 1px solid var(--fl-line); color: var(--fl-faint); }
+.fl-routes strong { color: var(--fl-text); }
+.fl-routes [data-tone='wait'] :is(svg, span) { color: var(--fl-straw); }
+.fl-routes [data-tone='on'] :is(svg, span) { color: var(--fl-sky); }
+.fl-routes em { padding: 2px 9px; border-radius: 6px; background: var(--fl-sky-wash); color: var(--fl-sky); font-size: 12px; font-style: normal; font-weight: 700; }
 .fl-steps { counter-reset: step; margin-top: 16px; }
 .fl-steps > li { position: relative; display: grid; justify-items: start; gap: 8px; padding: 1px 0 26px 42px; counter-increment: step; }
 .fl-steps > li::before { content: counter(step); position: absolute; left: 0; top: -2px; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 13px; background: var(--fl-raised); color: var(--fl-soft); font-weight: 700; }
@@ -178,6 +191,16 @@
 .fl .fl-steps .fl-quiet { color: var(--fl-faint); }
 .fl .fl-steps .fl-problem { color: var(--fl-straw); }
 .fl .fl-steps .fl-good { display: flex; align-items: center; gap: 7px; color: var(--fl-sky); }
+.fl-fallback { max-width: 520px; border-top: 1px solid var(--fl-line); }
+.fl-fallback summary { display: flex; align-items: center; gap: 8px; min-height: 44px; border-radius: 8px; list-style: none; cursor: pointer; }
+.fl-fallback summary::-webkit-details-marker { display: none; }
+.fl-fallback summary svg { color: var(--fl-soft); transition: transform .15s; }
+.fl-fallback[open] summary svg { transform: rotate(90deg); }
+.fl-fallback summary:hover strong { color: var(--fl-accent-hi); }
+.fl-fallback > div { display: grid; justify-items: start; gap: 10px; padding: 2px 0 8px 24px; }
+.fl-fallback p { color: var(--fl-soft); }
+.fl .fl-fallback .fl-quiet { color: var(--fl-faint); }
+.fl .fl-fallback .fl-problem { color: var(--fl-straw); }
 .fl-pair { display: flex; flex-wrap: wrap; gap: 18px 40px; margin-top: 6px; }
 .fl-pair > div > span { display: block; margin-bottom: 4px; color: var(--fl-faint); font-size: 12px; }
 .fl-hosts li { display: flex; align-items: center; gap: 4px; min-height: 40px; }
@@ -350,7 +373,7 @@
 
 @media (max-width: 760px) {
   .fl-head { flex-wrap: wrap; height: auto; gap: 4px 10px; padding: 8px 10px 8px 14px; }
-  .fl .fl-link-state { margin-left: auto; max-width: 54vw; }
+  .fl .fl-link-state { margin-left: auto; max-width: calc(100vw - 184px); }
   .fl-profile { order: 1; flex: 1 0 100%; }
   .fl-profile select { flex: 1; width: 0; }
   .fl-body { display: flex; flex-direction: column; }
@@ -365,6 +388,7 @@
   .fl .fl-tabs button { height: 42px; padding: 0 11px; gap: 6px; }
   .fl-tabs svg { display: none; }
   .fl-page { padding: 18px 16px 32px; }
+  .fl-modes label { min-height: 40px; padding: 0 4px; }
   .fl-split { display: block; }
   .fl-master { height: 100%; border-right: 0; }
   .fl-detail { display: none; height: 100%; padding: 10px 14px 28px; }

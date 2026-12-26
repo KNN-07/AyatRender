@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { CSSProperties } from 'react'
 import { ArrowRight, Crosshair, Eye, EyeOff, Mic, RotateCcw, Smartphone, Video } from 'lucide-react'
+import { useLab } from '../../lab/index'
 import { studio } from '../../studio'
 import type { StudioState } from '../../contract'
 import type { PanelProps } from '../App'
@@ -13,6 +14,24 @@ const deviceOptions = (s: StudioState, kind: 'camera' | 'mic') => [
   ...s.devices.filter(d => d.kind === kind && d.id).map((d, i) => ({ value: d.id, label: d.label || `${kind === 'camera' ? 'Camera' : 'Microphone'} ${i + 1}` })),
 ]
 
+function LabLink({ live }: { live: boolean }) {
+  const { settings, usb, activeTransport } = useLab()
+  const cable = settings.source === 'phone' && settings.transport !== 'wifi'
+  const path = settings.source !== 'phone' || !activeTransport ? '' : activeTransport === 'usb' ? ' over USB' : ' over Wi-Fi'
+  const text = live ? `iPhone is driving the face${path}`
+    : cable && usb === 'waiting' ? 'Phone found. Tap Start in AyatLink'
+    : cable && usb === 'connected' ? 'USB connected. No face in view'
+    : window.ayatDesktop && cable && usb === 'searching' ? 'Plug in an iPhone to track with it'
+    : 'iPhone tracking and curves'
+  return (
+    <button type="button" className="lab-link" aria-haspopup="dialog" data-live={live || undefined} onClick={() => studio.openLab()}>
+      <Smartphone size={24} strokeWidth={1.5} />
+      <span><b>Face Lab</b><span>{text}</span></span>
+      <ArrowRight size={17} />
+    </button>
+  )
+}
+
 export function TrackingPanel({ s, go }: PanelProps) {
   const { settings: set } = s
   const [showSelf, setShowSelf] = useState(true)
@@ -20,11 +39,7 @@ export function TrackingPanel({ s, go }: PanelProps) {
   const tracked = s.face || s.phoneTracking
   return (
     <>
-      <button type="button" className="lab-link" aria-haspopup="dialog" data-live={s.phoneTracking || undefined} onClick={() => studio.openLab()}>
-        <Smartphone size={24} strokeWidth={1.5} />
-        <span><b>Face Lab</b><span>{s.phoneTracking ? 'iPhone is driving the face' : 'iPhone tracking and curves'}</span></span>
-        <ArrowRight size={17} />
-      </button>
+      <LabLink live={s.phoneTracking} />
 
       <Section title="Camera" action={live && <Button tone="quiet" icon={showSelf ? Eye : EyeOff} tip={showSelf ? 'Hide my video' : 'Show my video'} onClick={() => setShowSelf(!showSelf)} />}>
         {live && (

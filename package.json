@@ -10,8 +10,10 @@
     "test": "node --test tests/*.test.mjs bridge/*.test.mjs link/*.test.mjs src/tracking/*.test.mjs src/lab/*.test.mjs",
     "test:e2e": "node tests/studio.e2e.mjs",
     "link": "node link/server.mjs",
+    "usb": "node link/server.mjs --usb-only",
     "bridge": "node bridge/server.mjs",
     "desktop": "npm run build && npm run build:outputs && npm --prefix desktop start",
+    "package:desktop": "npm run build && npm run build:outputs && node scripts/package-host.mjs",
     "package:windows": "npm run build && bash scripts/windows-package.sh",
     "package:linux": "npm run build && npm run build:outputs && bash scripts/linux-package.sh",
     "test:tracking": "node src/tracking/smoke.mjs",
@@ -26,6 +28,7 @@
     "fflate": "^0.8.4",
     "idb-keyval": "^6.3.0",
     "lucide-react": "^1.96.0",
+    "plist": "6.0.2",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "ws": "^8.23.4"

@@ -2,6 +2,7 @@ import { randomInt } from 'node:crypto'
 import { createSocket } from 'node:dgram'
 import { createServer } from 'node:http'
 import { WebSocket, WebSocketServer } from 'ws'
+import { watchUsb } from './usb.mjs'
 import { frame, vmcBundle } from './protocol.mjs'
 import { createTrackers, lanHosts, privateAddress } from './trackers.mjs'
 
@@ -35,7 +36,7 @@ function throttle(limit) {
   }
 }
 
-export function createLink() {
+export function createLink({usbOnly=false,watch=watchUsb}={}) {
   const server = createServer((_req, res) => res.writeHead(404).end())
   server.on('connection', socket => {
     if (!local(socket.localAddress) || !local(socket.remoteAddress)) socket.destroy()
@@ -44,12 +45,33 @@ export function createLink() {
   const studios = new Map()
   const subscribe = createTrackers()
   const code = String(randomInt(1000000)).padStart(6, '0')
-  let hosts = lanHosts()
+  let hosts = usbOnly ? [] : lanHosts()
   let phone
   let failures = []
   let vmc
 
-  const status = () => ({ type: 'status', hosts, code, phone: !!phone })
+  const status = () => usbOnly ? {type:'status',hosts:[],code:'',phone:false,usbOnly:true}
+    : { type: 'status', hosts, code, phone: !!phone }
+
+  // Only loopback Studio clients that explicitly subscribe receive USB frames.
+  const cableClients = new Set()
+  let stopUsb, usbState
+  function cable(ws,wanted) {
+    if(!wanted){
+      cableClients.delete(ws)
+      if(!cableClients.size){
+        stopUsb?.()
+        stopUsb=usbState=undefined
+      }
+      return
+    }
+    cableClients.add(ws)
+    if(usbState)send(ws,usbState)
+    stopUsb??=watch(message=>{
+      if(message.type==='usb')usbState=message
+      for(const client of cableClients)send(client,message)
+    })
+  }
   function notify() {
     for (const ws of studios.keys()) send(ws, status())
   }
@@ -99,13 +121,19 @@ export function createLink() {
     ws.on('close', () => {
       unsubscribe?.()
       studios.delete(ws)
+      cable(ws,false)
     })
     return data => {
       if (data?.type === 'source') {
         if (tooManyChanges()) return report('Too many source changes.')
         unsubscribe?.()
         unsubscribe = undefined
-        studios.set(ws, data.source)
+        cable(ws,data.source==='phone' && data.usb===true)
+        if(usbOnly && data.source!=='phone'){
+          studios.set(ws,null)
+          return report('The USB-only relay supports AyatLink. For other phone apps use npm run link.')
+        }
+        studios.set(ws, data.source==='phone' && data.wifi===false ? null : data.source)
         if (data.source !== 'phone') {
           unsubscribe = subscribe(data.source, data.host, result => send(ws, result), report)
         }
@@ -130,7 +158,7 @@ export function createLink() {
   }
 
   server.on('upgrade', (req, socket, head) => {
-    if (!allowed(req.url, req.headers, socket) || sockets.clients.size >= 32) {
+    if ((usbOnly && req.url!=='/studio') || !allowed(req.url, req.headers, socket) || sockets.clients.size >= 32) {
       return socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n')
     }
     sockets.handleUpgrade(req, socket, head, ws => {
@@ -163,6 +191,7 @@ export function createLink() {
         ws.ping()
       }
     }
+    if(usbOnly)return
     const next = lanHosts()
     if (next.join() !== hosts.join()) {
       hosts = next
@@ -173,6 +202,8 @@ export function createLink() {
 
   function close() {
     clearInterval(heartbeat)
+    stopUsb?.()
+    stopUsb=undefined
     for (const ws of sockets.clients) ws.terminate()
     sockets.close()
     vmc?.close()

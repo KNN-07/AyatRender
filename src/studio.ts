@@ -16,7 +16,7 @@ import { comboFromEvent } from './ui/combo'
 import { Bridge } from './bridge'
 import { loadModel, type Rig } from './engine'
 import { Tracker } from './tracking'
-import { getProfile, processLab, lab, blendShapes } from './lab'
+import { getProfile, processLab, lab, blendShapes, startDesktopUsb } from './lab'
 import {
   defaultScene,
   defaultSettings,
@@ -55,6 +55,8 @@ declare global {
   interface Window {
     ayatDesktop?: {
       platform: string
+      watchUsb(enabled:boolean):void
+      onUsb(listener:(message:unknown)=>void):()=>void
       startOutput(kind: OutputKind, name: string, width: number, height: number, fps: number): void
       stopOutput(kind: OutputKind): void
       onOutput(listener: (kind: OutputKind, state: OutputState) => void): () => void
@@ -799,6 +801,7 @@ function frame(now: number) {
   }
 }
 export async function boot() {
+  const stopUsb=startDesktopUsb()
   window.ayatDesktop?.onOutput(outputStatus)
   let startScene = defaultScene
   try {
@@ -838,6 +841,7 @@ export async function boot() {
     save()
     if (e.persisted) return
     capture.stop()
+    stopUsb()
     tracker.dispose()
     bridge.dispose()
     stage.dispose()

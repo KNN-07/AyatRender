@@ -7,7 +7,7 @@ import { WebSocket } from 'ws'
 import { createLink } from '../link/relay.mjs'
 import { createRelay } from '../bridge/relay.mjs'
 
-const link = createLink(),
+const link = createLink({ watch: () => () => {} }),
   api = createRelay()
 const browser = await chromium.launch({
   args: [
