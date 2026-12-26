@@ -7,9 +7,11 @@ import UIKit
 final class FaceSender: ObservableObject {
     @Published var host = ""
     @Published var code = ""
+    @Published var transport: LinkTransport = .auto
+    @Published private(set) var activeTransport: LinkTransport?
     @Published var fps = 30 {
         didSet {
-            if fps != oldValue, let socket, connected { beginCapture(on: socket) }
+            if fps != oldValue, connected { beginCapture() }
         }
     }
     @Published private(set) var status = "Idle"
@@ -23,7 +25,11 @@ final class FaceSender: ObservableObject {
     var supported: Bool { ARFaceTrackingConfiguration.isSupported }
 
     private var background: AnyCancellable?
-    private var worker: Task<Void, Never>?
+    private var permission: Task<Void, Never>?
+    private var plan: LinkPlan?
+    private var usb: USBLink?
+    private var wifiWorker: Task<Void, Never>?
+    private var wifiPaired = false
     private var socket: URLSessionWebSocketTask?
     private var capture: FaceCapture?
     private var neutral: simd_float4x4?
@@ -42,28 +48,38 @@ final class FaceSender: ObservableObject {
     func start() {
         guard !isRunning else { return }
         guard supported else { return fail("This device doesn't support ARKit face tracking.") }
-        let address = host.trimmingCharacters(in: .whitespacesAndNewlines)
-        let pin = code.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let endpoint = LinkEndpoint(host: address, code: pin) else {
+        guard let selection = LinkPlan(transport: transport, host: host, code: code) else {
             return fail("Enter the computer's private IPv4 address and six-digit pairing code.")
         }
         error = nil
         isRunning = true
         status = "Checking camera"
-        worker = Task { [weak self] in
+        permission = Task { [weak self] in
             let granted = await AVCaptureDevice.requestAccess(for: .video)
             guard let self, !Task.isCancelled else { return }
             guard granted else {
                 return fail("Allow camera access for AyatLink in Settings, then start again.")
             }
-            await connect(endpoint)
+            plan = selection
+            if selection.listensForUSB {
+                usb = USBLink { [weak self] message in
+                    self?.updateRoute()
+                    if let message, self?.connected == false { self?.error = message }
+                }
+                usb?.start()
+            }
+            updateRoute()
         }
     }
 
     func stop() {
-        worker?.cancel()
-        worker = nil
-        disconnect()
+        permission?.cancel()
+        permission = nil
+        plan = nil
+        usb?.stop()
+        usb = nil
+        cancelWiFi()
+        endCapture()
         isRunning = false
         status = "Idle"
         error = nil
@@ -81,11 +97,57 @@ final class FaceSender: ObservableObject {
         error = message
     }
 
-    private func disconnect() {
-        capture?.stop()
-        capture = nil
+    private func cancelWiFi() {
+        wifiWorker?.cancel()
+        wifiWorker = nil
         socket?.cancel(with: .goingAway, reason: nil)
         socket = nil
+        wifiPaired = false
+    }
+
+    private func updateRoute() {
+        guard let plan else { return }
+        let next = plan.route(usbPaired: usb?.paired == true, wifiPaired: wifiPaired)
+        if next == .usb { cancelWiFi() }
+        if let next {
+            guard activeTransport != next else { return }
+            activeTransport = next
+            connected = true
+            error = nil
+            sending = false
+            UIApplication.shared.isIdleTimerDisabled = true
+            // Preserve calibration when USB replaces a working Wi-Fi connection.
+            if capture == nil { beginCapture() }
+            return
+        }
+
+        let unplugged = activeTransport == .usb
+        if connected { endCapture() }
+        guard wifiWorker == nil else { return }
+        status = plan.listensForUSB ? "Waiting for USB" : "Pairing over Wi-Fi"
+        guard let endpoint = plan.wifi else { return }
+        wifiWorker = Task { [weak self] in
+            // Give automatic USB discovery a head start. On unplug, fall back immediately.
+            if plan.listensForUSB && !unplugged {
+                do { try await Task.sleep(nanoseconds: 1_500_000_000) } catch { return }
+            }
+            guard !Task.isCancelled else { return }
+            await self?.connect(endpoint)
+        }
+    }
+
+    private func wifiRefused(_ message: String) {
+        guard plan?.listensForUSB == true else { return fail(message) }
+        plan?.refuseWiFi()
+        cancelWiFi()
+        updateRoute()
+        error = "Wi-Fi unavailable. " + message
+    }
+
+    private func endCapture() {
+        capture?.stop()
+        capture = nil
+        activeTransport = nil
         UIApplication.shared.isIdleTimerDisabled = false
         connected = false
         sending = false
@@ -109,7 +171,7 @@ final class FaceSender: ObservableObject {
             let task = client.webSocketTask(with: endpoint.url)
             task.maximumMessageSize = 4096
             socket = task
-            status = "Pairing"
+            status = plan?.listensForUSB == true ? "Waiting for USB or Wi-Fi" : "Pairing over Wi-Fi"
             task.resume()
 
             // Bound both the handshake and a stalled connection that never closes.
@@ -130,32 +192,33 @@ final class FaceSender: ObservableObject {
                 let reply = try await task.receive()
                 guard socket === task else { return }
                 guard case .string(let text) = reply, let response = LinkReply.parse(text) else {
-                    return fail("Unexpected reply. Check the AyatLink address.")
+                    return wifiRefused("Unexpected reply. Check the AyatLink address.")
                 }
                 guard response.paired == true else {
-                    return fail(response.failure ?? "Pairing refused. Check the code shown by the computer.")
+                    return wifiRefused(response.failure ?? "Pairing refused. Check the code shown by the computer.")
                 }
 
                 delay = 1
-                error = nil
-                connected = true
-                UIApplication.shared.isIdleTimerDisabled = true
-                beginCapture(on: task)
+                wifiPaired = true
+                updateRoute()
                 // Keep reading so a remote close also ends capture immediately.
                 while !Task.isCancelled {
                     let message = try await task.receive()
                     guard socket === task else { return }
                     if case .string(let text) = message, let failure = LinkReply.parse(text)?.failure {
-                        return fail(failure)
+                        return wifiRefused(failure)
                     }
                 }
             } catch {
                 guard socket === task, !Task.isCancelled else { return }
                 if task.closeCode == .policyViolation {
-                    return fail("Pairing refused. Check the code and disconnect any other phone.")
+                    return wifiRefused("Pairing refused. Check the code and disconnect any other phone.")
                 }
-                disconnect()
-                status = "Reconnecting"
+                task.cancel()
+                socket = nil
+                wifiPaired = false
+                updateRoute()
+                status = plan?.listensForUSB == true ? "Waiting for USB or Wi-Fi" : "Reconnecting Wi-Fi"
                 self.error = "Check Wi-Fi, Local Network permission and the desktop link. \(error.localizedDescription)"
                 do { try await Task.sleep(nanoseconds: delay * 1_000_000_000) }
                 catch { return }
@@ -164,7 +227,7 @@ final class FaceSender: ObservableObject {
         }
     }
 
-    private func beginCapture(on task: URLSessionWebSocketTask) {
+    private func beginCapture() {
         capture?.stop()
         status = "Looking for face"
         latest = nil
@@ -180,14 +243,14 @@ final class FaceSender: ObservableObject {
         let scene = UIApplication.shared.connectedScenes.first { $0 is UIWindowScene } as? UIWindowScene
         let camera = FaceCapture(orientation: scene?.interfaceOrientation ?? .portrait) {
             [weak self, weak scene] source, sample, timestamp in
-            guard let self, capture === source, socket === task else { return }
+            guard let self, capture === source else { return }
             // A rotated display needs a new camera basis and a fresh neutral pose.
             if let current = scene?.interfaceOrientation, current != .unknown, current != source.orientation {
-                return beginCapture(on: task)
+                return beginCapture()
             }
-            process(sample, at: timestamp, on: task)
+            process(sample, at: timestamp)
         } onFailure: { [weak self] source, message in
-            guard let self, capture === source, socket === task else { return }
+            guard let self, capture === source else { return }
             fail(message)
         }
         capture = camera
@@ -196,8 +259,7 @@ final class FaceSender: ObservableObject {
 
     private var uptime: TimeInterval { ProcessInfo.processInfo.systemUptime }
 
-    private func process(_ sample: FaceCapture.Sample?, at time: TimeInterval,
-                         on task: URLSessionWebSocketTask) {
+    private func process(_ sample: FaceCapture.Sample?, at time: TimeInterval) {
         guard clock.due(at: time, fps: fps) else { return }
         latest = sample
         let frame: TrackingFrame
@@ -217,23 +279,33 @@ final class FaceSender: ObservableObject {
 
         // At most one pending write. Drop stale samples if the link slows down.
         guard !sending else { return }
+        guard let text = try? frame.text() else { return fail("Unable to encode tracking data.") }
         sending = true
-        Task { [weak self] in
-            do {
-                try await task.send(.string(try frame.text()))
-                guard let self, socket === task else { return }
-                sending = false
-                lastSend = uptime
-                sent += 1
-                let elapsed = lastSend - lastRateCheck
-                if elapsed >= 1 {
-                    measuredFPS = Int((Double(sent) / elapsed).rounded())
-                    lastRateCheck = lastSend
-                    sent = 0
+        if activeTransport == .usb {
+            usb?.send(text) { [weak self] in self?.sentFrame() }
+        } else if let task = socket, wifiPaired {
+            Task { [weak self] in
+                guard self?.socket === task else { return }
+                do {
+                    try await task.send(.string(text))
+                    guard let self, socket === task else { return }
+                    sentFrame()
+                } catch {
+                    task.cancel()
                 }
-            } catch {
-                task.cancel()
             }
+        }
+    }
+
+    private func sentFrame() {
+        sending = false
+        lastSend = uptime
+        sent += 1
+        let elapsed = lastSend - lastRateCheck
+        if elapsed >= 1 {
+            measuredFPS = Int((Double(sent) / elapsed).rounded())
+            lastRateCheck = lastSend
+            sent = 0
         }
     }
 }

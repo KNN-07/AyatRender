@@ -6,10 +6,12 @@ import UIKit
 struct ContentView: View {
     private enum Phase: Equatable { case setup, connecting, searching, live }
     private enum Field: Hashable { case host, code }
+    private struct Link: Equatable { let phase: Phase, transport: LinkTransport? }
 
     @StateObject private var sender = FaceSender()
     @AppStorage("host") private var savedHost = ""
     @AppStorage("fps") private var savedFPS = 30
+    @AppStorage("transport") private var savedTransport = LinkTransport.auto
 
     @Environment(\.horizontalSizeClass) private var horizontalSize
     @Environment(\.verticalSizeClass) private var verticalSize
@@ -17,6 +19,10 @@ struct ContentView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.openURL) private var openURL
 
+    // Drafts stay here until start, so a remembered address never reaches the sender by itself.
+    @State private var host = ""
+    @State private var code = ""
+    @State private var showsFallback = false
     @FocusState private var focus: Field?
     @State private var showsProblems = false
     @State private var showsGuide = false
@@ -31,6 +37,8 @@ struct ContentView: View {
         guard sender.connected else { return .connecting }
         return sender.faceFound ? .live : .searching
     }
+
+    private var link: Link { Link(phase: phase, transport: sender.activeTransport) }
 
     // Size classes, unlike the available height, don't change with the keyboard.
     private var isWide: Bool { horizontalSize == .regular || verticalSize == .compact }
@@ -50,20 +58,22 @@ struct ContentView: View {
         .animation(reduceMotion ? nil : .easeOut(duration: 0.25), value: sender.isRunning)
         .sheet(isPresented: $showsGuide) { GuideView() }
         .onAppear(perform: restore)
-        .onChange(of: sender.host) { value in
+        .onChange(of: host) { value in
             let clean = Self.cleanHost(value)
-            if clean != value { sender.host = clean }
+            if clean != value { host = clean }
         }
-        .onChange(of: sender.code) { value in
+        .onChange(of: code) { value in
             let clean = String(value.filter { $0.isASCII && $0.isNumber }.prefix(6))
-            if clean != value { sender.code = clean }
+            if clean != value { code = clean }
             if clean.count == 6, focus == .code { focus = nil }
         }
         .onChange(of: sender.fps) { savedFPS = $0 }
-        .onChange(of: sender.connected) { connected in
-            if connected { savedHost = sender.host }
+        .onChange(of: sender.transport) { transport in
+            savedTransport = transport
+            showsProblems = false
+            focus = nil
         }
-        .onChange(of: phase, perform: phaseChanged)
+        .onChange(of: link) { [old = link] in linkChanged(from: old, to: $0) }
         .onChange(of: scenePhase, perform: scenePhaseChanged)
     }
 
@@ -170,11 +180,26 @@ struct ContentView: View {
         if countdown != nil { return "Relax your face and look at your screen." }
         switch phase {
         case .setup: return ""
-        case .connecting: return "Computer address \(sender.host)"
-        case .searching: return "Linked to \(sender.host). Face the front camera in even light."
+        case .connecting:
+            switch sender.transport {
+            case .auto where !sender.host.isEmpty:
+                return sender.error == nil ? "Wi-Fi fallback at \(sender.host)" : "USB can still connect by itself."
+            case .auto, .usb: return "No address or code needed"
+            case .wifi: return "Computer address \(sender.host)"
+            }
+        case .searching: return "Face the front camera in even light."
         case .live:
-            guard sender.measuredFPS > 0 else { return "Linked to \(sender.host)" }
-            return "Sending \(sender.measuredFPS) of \(sender.fps) fps to \(sender.host)"
+            guard sender.measuredFPS > 0 else { return "Starting" }
+            return "Sending \(sender.measuredFPS) of \(sender.fps) fps"
+        }
+    }
+
+    // The link in use, which in Auto can differ from the last one.
+    private var linkName: String? {
+        switch sender.activeTransport {
+        case .none, .some(.auto): return nil
+        case .some(.usb): return "Connected over USB"
+        case .some(.wifi): return "Connected over Wi-Fi to \(sender.host)"
         }
     }
 
@@ -187,6 +212,11 @@ struct ContentView: View {
                     .fontWidth(.expanded)
                     .monospacedDigit()
             }
+            if let linkName, let active = sender.activeTransport {
+                (Text(Image(systemName: active.symbol)) + Text("  " + linkName))
+                    .font(.subheadline.weight(.semibold))
+                    .monospacedDigit()
+            }
             Text(detail)
                 .font(.subheadline)
                 .monospacedDigit()
@@ -197,7 +227,7 @@ struct ContentView: View {
         .frame(maxWidth: .infinity)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(headline)
-        .accessibilityValue(detail)
+        .accessibilityValue([linkName, detail].compactMap { $0 }.joined(separator: ". "))
         .accessibilityAddTraits(.updatesFrequently)
     }
 
@@ -210,7 +240,7 @@ struct ContentView: View {
             case .setup:
                 if sender.supported { setupForm } else { unsupported }
             case .connecting:
-                EmptyView()
+                connectionChecks
             case .searching, .live:
                 ExpressionMeters(values: sender.values)
                 HeadAngles(rotation: sender.rotation)
@@ -224,7 +254,8 @@ struct ContentView: View {
         return VStack(alignment: .leading, spacing: 4) {
             ProblemText(message)
             // Settings also holds the Local Network switch, which can't be queried.
-            if cameraDenied || sender.isRunning {
+            // USB doesn't need it.
+            if cameraDenied || (sender.isRunning && !sender.host.isEmpty) {
                 Button("Open Settings", action: openSettings)
                     .font(.subheadline.weight(.semibold))
                     .frame(minHeight: 44)
@@ -241,11 +272,50 @@ struct ContentView: View {
         .fixedSize(horizontal: false, vertical: true)
     }
 
+    // Waiting is normal over USB, so say what the computer side still needs.
+    private var connectionChecks: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            if sender.transport != .wifi {
+                check("cable.connector", "Plug this device into the computer with a cable that carries data.")
+                check("lock.open", "Keep it unlocked. If asked, tap Trust and enter your passcode.")
+            }
+            if !sender.host.isEmpty {
+                check("wifi", "For Wi-Fi, join the computer’s network and turn on its phone relay.")
+            }
+            check("desktopcomputer", desktopCheck)
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Palette.raised, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+    }
+
+    // The computer has its own choice of link. Opposite choices would wait forever.
+    private var desktopCheck: String {
+        switch sender.transport {
+        case .auto: return "Open AyatRender Desktop. In Face Lab, choose AyatLink."
+        case .usb: return "Open AyatRender Desktop. In Face Lab, choose AyatLink and Auto or USB only."
+        case .wifi: return "In AyatRender’s Face Lab, choose AyatLink and Auto or Wi-Fi only, then turn on the phone link."
+        }
+    }
+
+    private func check(_ symbol: String, _ text: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 12) {
+            Image(systemName: symbol)
+                .foregroundStyle(Palette.apricot)
+                .frame(width: 24)
+                .accessibilityHidden(true)
+            Text(text)
+        }
+        .font(.subheadline)
+        .fixedSize(horizontal: false, vertical: true)
+        .accessibilityElement(children: .combine)
+    }
+
     private var setupForm: some View {
         VStack(alignment: .leading, spacing: 16) {
             VStack(alignment: .leading, spacing: 4) {
                 title("Link your computer")
-                Text("In AyatRender’s Face Lab, turn on the phone link. Then enter the address and code it shows.")
+                Text(setupSummary)
                     .font(.subheadline)
                     .foregroundStyle(Palette.muted)
                 Button("Setup steps") { showsGuide = true }
@@ -261,16 +331,24 @@ struct ContentView: View {
             }
 
             VStack(spacing: 0) {
-                hostRow
+                transportRow
                 Hairline()
-                codeRow
-                Hairline()
+                if sender.transport == .auto {
+                    fallbackRow
+                    Hairline()
+                }
+                if sender.transport == .wifi || (sender.transport == .auto && showsFallback) {
+                    hostRow
+                    Hairline()
+                    codeRow
+                    Hairline()
+                }
                 rateRow
             }
             .background(Palette.raised, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
 
             Label {
-                Text("Camera video stays on this device. Your computer gets face values and head pose only. The connection isn’t encrypted, so use private Wi-Fi you trust.")
+                Text(privacySummary)
             } icon: {
                 Image(systemName: "lock.shield")
             }
@@ -280,6 +358,19 @@ struct ContentView: View {
         }
     }
 
+    private var setupSummary: String {
+        sender.transport == .wifi
+            ? "In AyatRender’s Face Lab, turn on the phone link. Then enter the address and code it shows."
+            : "Plug this device into your computer, keep it unlocked and open AyatRender Desktop. USB needs no address or code."
+    }
+
+    private var privacySummary: String {
+        let video = "Camera video stays on this device. Your computer gets face values and head pose only."
+        return usesWiFi
+            ? video + " Wi-Fi isn’t encrypted, so use a private network you trust."
+            : video + " They travel through the cable, not your network."
+    }
+
     private func title(_ text: String) -> some View {
         Text(text)
             .font(.title2.weight(.bold))
@@ -287,11 +378,76 @@ struct ContentView: View {
             .accessibilityAddTraits(.isHeader)
     }
 
+    private var transportRow: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Connection").accessibilityHidden(true)
+            Picker("Connection", selection: $sender.transport) {
+                ForEach(LinkTransport.allCases, id: \.self) { Text($0.choice).tag($0) }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            Text(transportSummary)
+                .font(.footnote)
+                .foregroundStyle(Palette.muted)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var transportSummary: String {
+        switch sender.transport {
+        case .auto: return "USB when it’s available. Wi-Fi only if you set up the fallback."
+        case .usb: return "Never uses Wi-Fi, even if the cable is unplugged."
+        case .wifi: return "Always uses Wi-Fi, even with a cable plugged in."
+        }
+    }
+
+    private var fallbackRow: some View {
+        Button {
+            focus = nil
+            showsFallback.toggle()
+        } label: {
+            HStack(spacing: 8) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Wi-Fi fallback")
+                    if showsFallback {
+                        Text("Enter the address and code from Face Lab. Clear the code to turn this off.")
+                            .font(.footnote)
+                            .foregroundStyle(Palette.muted)
+                    }
+                }
+                Spacer(minLength: 16)
+                Text(fallbackState)
+                    .foregroundStyle(wifiIsValid ? Palette.apricot : Palette.muted)
+                Image(systemName: "chevron.down")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(Palette.muted)
+                    .rotationEffect(.degrees(showsFallback ? 180 : 0))
+            }
+            .multilineTextAlignment(.leading)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
+            .frame(maxWidth: .infinity, minHeight: 50, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Wi-Fi fallback, optional")
+        .accessibilityValue("\(fallbackState), \(showsFallback ? "expanded" : "collapsed")")
+        .accessibilityHint("Shows or hides the computer address and pairing code")
+    }
+
+    private var fallbackState: String {
+        if code.isEmpty { return "Off" }
+        return wifiIsValid ? "Ready" : "Incomplete"
+    }
+
     private var hostRow: some View {
         fieldRow("Computer address", field: .host,
                  problem: showsProblems && !hostIsValid
                     ? "Enter a private IPv4 address, such as 192.168.1.20." : nil) {
-            TextField("Computer address", text: $sender.host, prompt: Text("192.168.1.20"))
+            TextField("Computer address", text: $host, prompt: Text("192.168.1.20"))
                 .keyboardType(.decimalPad)
                 .submitLabel(.next)
                 .onSubmit { focus = .code }
@@ -300,10 +456,12 @@ struct ContentView: View {
 
     private var codeRow: some View {
         fieldRow("Pairing code", field: .code,
-                 problem: showsProblems && !codeIsValid ? "Enter all 6 digits." : nil) {
-            TextField("Pairing code", text: $sender.code, prompt: Text("6 digits"))
+                 problem: showsProblems && !codeIsValid
+                    ? (sender.transport == .auto ? "Enter all 6 digits, or clear them to use USB only." : "Enter all 6 digits.")
+                    : nil) {
+            TextField("Pairing code", text: $code, prompt: Text("6 digits"))
                 .keyboardType(.numberPad)
-                .kerning(sender.code.isEmpty ? 0 : 5)
+                .kerning(code.isEmpty ? 0 : 5)
                 .onSubmit { start() }
         }
     }
@@ -369,7 +527,7 @@ struct ContentView: View {
                     }
                 } else {
                     Button(action: start) {
-                        Label("Start tracking", systemImage: "play.fill")
+                        Label(startLabel, systemImage: "play.fill")
                     }
                     .buttonStyle(BarButton(isPrimary: true))
                 }
@@ -400,19 +558,42 @@ struct ContentView: View {
         .accessibilityHint("Turns off the camera and disconnects")
     }
 
-    private var hostIsValid: Bool { LinkEndpoint(host: sender.host, code: "000000") != nil }
-    private var codeIsValid: Bool { sender.code.count == 6 }
+    private var startLabel: String {
+        switch sender.transport {
+        case .auto: return "Start tracking"
+        case .usb: return "Start over USB"
+        case .wifi: return "Start over Wi-Fi"
+        }
+    }
+
+    private var hostIsValid: Bool { LinkEndpoint(host: host, code: "000000") != nil }
+    private var codeIsValid: Bool { code.count == 6 }
+    private var wifiIsValid: Bool { hostIsValid && codeIsValid }
+
+    // The code is never saved, so in Auto it separates a fallback the user wants now
+    // from an address remembered from last time.
+    private var usesWiFi: Bool {
+        switch sender.transport {
+        case .auto: return !code.isEmpty
+        case .usb: return false
+        case .wifi: return true
+        }
+    }
 
     // The button stays enabled so an incomplete form can say what's missing.
     private func start() {
-        guard hostIsValid, codeIsValid else {
+        guard !usesWiFi || wifiIsValid else {
             showsProblems = true
-            focus = hostIsValid ? .code : .host
+            showsFallback = true
+            // The fields may only appear with this update.
+            Task { focus = hostIsValid ? .code : .host }
             return
         }
         focus = nil
         showsProblems = false
         stoppedAway = false
+        sender.host = usesWiFi ? host : ""
+        sender.code = usesWiFi ? code : ""
         sender.start()
     }
 
@@ -459,13 +640,22 @@ struct ContentView: View {
     // MARK: Lifecycle
 
     private func restore() {
-        if sender.host.isEmpty { sender.host = savedHost }
+        if host.isEmpty { host = savedHost }
+        sender.transport = savedTransport
         sender.fps = savedFPS == 60 ? 60 : 30
     }
 
-    private func phaseChanged(_ phase: Phase) {
-        if phase != .live { cancelCalibration() }
-        announce(phase == .setup ? (sender.error ?? "Tracking stopped") : headline)
+    // One announcement per change, since a second would cut off the first.
+    private func linkChanged(from old: Link, to new: Link) {
+        if new.phase != .live { cancelCalibration() }
+        if new.transport == .wifi { savedHost = sender.host }
+        switch new.phase {
+        case .setup: announce(sender.error ?? "Tracking stopped")
+        case .connecting: announce("\(headline). \(detail)")
+        case .searching, .live:
+            let name = new.transport == old.transport ? nil : linkName
+            announce([name, headline].compactMap { $0 }.joined(separator: ". "))
+        }
     }
 
     // FaceSender stops itself in the background. Explain that on return.
@@ -489,6 +679,18 @@ struct ContentView: View {
         host = String(host.prefix { $0 != ":" && $0 != "/" })
         return String(host.filter { ($0.isASCII && $0.isNumber) || $0 == "." }.prefix(15))
     }
+}
+
+private extension LinkTransport {
+    var choice: String {
+        switch self {
+        case .auto: return "Auto"
+        case .usb: return "USB only"
+        case .wifi: return "Wi-Fi only"
+        }
+    }
+
+    var symbol: String { self == .wifi ? "wifi" : "cable.connector" }
 }
 
 // MARK: - Live readouts
@@ -591,34 +793,48 @@ private struct GuideView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 32) {
-                    section("Link your computer") {
-                        step(1, "On the computer, start the link service. Open a terminal in the AyatRender folder and run this command.") {
-                            Text("npm run link")
-                                .font(.body.monospaced().weight(.medium))
-                                .textSelection(.enabled)
-                                .padding(.horizontal, 12)
-                                .padding(.vertical, 8)
-                                .background(Palette.control, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    section("Connect with USB") {
+                        step(1, "Plug this device into the computer with a cable that carries data. Some cables only charge.")
+                        step(2, "Unlock this device. If asked, tap Trust and enter your passcode.")
+                        step(3, "Open AyatRender Desktop, which finds this device by itself. If you use AyatRender in a browser, run this command in its folder and turn on the phone link in Face Lab.") {
+                            command("npm run usb")
                         }
-                        step(2, "In AyatRender, open Face Lab, choose AyatLink and turn on the phone link.")
+                        step(4, "In Face Lab, choose AyatLink. Leave its connection on Auto or USB only.")
+                        step(5, "Leave Connection on Auto or choose USB only, then tap Start tracking. Allow camera access when asked.")
+                        Text("USB doesn’t need an address, a code or the LAN phone relay.")
+                    }
+                    section("Connect with Wi-Fi") {
+                        step(1, "In AyatRender Desktop, open the AyatRender menu and turn on AyatLink phone relay (LAN). If you use AyatRender in a browser, run this command in its folder instead.") {
+                            command("npm run link")
+                        }
+                        step(2, "In Face Lab, choose AyatLink and turn on the phone link.")
                         step(3, "Connect this device to the same Wi-Fi network as the computer.")
-                        step(4, "Enter the address and 6-digit code from Face Lab, then tap Start tracking.")
-                        step(5, "Allow camera and local network access when asked.")
+                        step(4, "Choose Wi-Fi only, or open Wi-Fi fallback in Auto. Enter the address and 6-digit code from Face Lab.")
+                        step(5, "Tap the start button. Allow camera and local network access when asked.")
+                    }
+                    section("Which connection to choose") {
+                        Text("Auto prefers USB. It uses Wi-Fi only after you enter an address and code.")
+                        Text("USB only and Wi-Fi only stay on that connection. AyatRender has the same choice in Face Lab, so leave one side on Auto or pick the same connection on both.")
                     }
                     section("Get steady tracking") {
                         Text("Prop the device at eye height, about an arm’s length away. Light your face evenly and keep your eyes and mouth visible.")
                         Text("Tap Calibrate whenever you move the device or change how you sit. The current head pose becomes neutral after 3 seconds.")
                         Text("Keep AyatLink open. Tracking stops when you switch apps or lock the device.")
                     }
-                    section("If it won’t connect") {
-                        Text("Check that the link service is still running, and that the computer’s firewall allows port 8123 on your private network.")
-                        Text("Guest Wi-Fi and VPNs often block devices from reaching each other.")
+                    section("If USB won’t connect") {
+                        Text("Try another cable or port. Keep this device unlocked with AyatLink open.")
+                        Text("Check that the computer itself can see this device. Windows needs Apple’s device support, which comes with iTunes or the Apple Devices app. Linux needs usbmuxd.")
+                    }
+                    section("If Wi-Fi won’t connect") {
+                        Text("Check that the phone relay is still running, and that the computer’s firewall allows port 8123 on your private network.")
+                        Text("The code changes when the relay restarts. Guest Wi-Fi and VPNs often block devices from reaching each other.")
                         Text("In Settings, open AyatLink and make sure Camera and Local Network are on.")
                     }
                     section("Privacy") {
                         Text("ARKit reads your face on this device. Camera video is never sent or saved by AyatLink.")
                         Text("Your computer gets expression values plus the angle and position of your head, only while tracking is on.")
-                        Text("The connection isn’t encrypted. Use private Wi-Fi you trust, and don’t share the pairing code.")
+                        Text("Over USB, those values travel through the cable. AyatLink doesn’t open a connection to your network.")
+                        Text("Wi-Fi is used only if you set it up, and it isn’t encrypted. Use a private network you trust, and don’t share the pairing code.")
                     }
                 }
                 .frame(maxWidth: 560, alignment: .leading)
@@ -648,6 +864,15 @@ private struct GuideView: View {
             content()
         }
         .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func command(_ text: String) -> some View {
+        Text(text)
+            .font(.body.monospaced().weight(.medium))
+            .textSelection(.enabled)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+            .background(Palette.control, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
     }
 
     private func step(_ number: Int, _ text: String) -> some View {
