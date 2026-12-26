@@ -1,0 +1,73 @@
+name: Desktop
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['ios/**', '**.md', '.github/workflows/ios.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    name: ${{ matrix.target }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: ubuntu-24.04, target: linux-x64, extension: tar.gz }
+          - { runner: windows-2025, target: windows-x64, extension: zip }
+          - { runner: macos-15, target: macos-arm64, extension: zip }
+          - { runner: macos-15-intel, target: macos-x64, extension: zip }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Install locked dependencies
+        run: |
+          npm ci
+          npm --prefix desktop ci
+          node desktop/node_modules/electron/install.js
+          rustup update stable --no-self-update
+          rustup default stable
+      - name: Check studio and desktop
+        run: |
+          npm test
+          npm --prefix desktop test
+      - name: Test native video helper
+        run: npm run test:outputs
+      - name: Build desktop archive
+        run: npm run package:desktop
+      - name: Launch packaged studio
+        shell: bash
+        run: |
+          export AYAT_BINARY="$(cat release/host-executable.txt)"
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            xvfb-run -a npm --prefix desktop run test:smoke
+            xvfb-run -a npm --prefix desktop run test:outputs
+          else
+            npm --prefix desktop run test:smoke
+          fi
+      - name: Verify automatic USB and Wi-Fi switching
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          export AYAT_BINARY="$(cat release/host-executable.txt)"
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            xvfb-run -a npm --prefix desktop run test:usb
+          else
+            npm --prefix desktop run test:usb
+          fi
+      - uses: actions/upload-artifact@v6
+        with:
+          name: AyatRender-${{ matrix.target }}
+          path: release/AyatRender-${{ matrix.target }}.${{ matrix.extension }}
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
