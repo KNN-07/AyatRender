@@ -1,0 +1,6 @@
+<g stroke="#4b2038" stroke-width="3" fill="url(#gold)">
+<path d="M112 93Q87 93 106 132Q119 145 140 140Q154 131 141 122Q115 125 112 93Z"/>
+<path d="M108 139Q91 132 98 150Q107 168 132 164Q142 153 132 151Q116 151 108 139Z"/>
+</g>
+<path stroke="#fffecc" stroke-width="4" d="M107 109L112 120M103 146L108 153"/>
+<use href="#spark" fill="white" transform="translate(129 130) scale(.72)"/>

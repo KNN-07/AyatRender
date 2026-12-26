@@ -1,0 +1,21 @@
+[package]
+name = "ayatrender"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+ayatsuri-core = { git = "https://github.com/Ayatsuri2D/ayatsuri_2d", rev = "c103e5331398ce66cbba872734e1615902940e0a" }
+ayatsuri-format = { git = "https://github.com/Ayatsuri2D/ayatsuri_2d", rev = "c103e5331398ce66cbba872734e1615902940e0a" }
+ayatsuri-import = { git = "https://github.com/Ayatsuri2D/ayatsuri_2d", rev = "c103e5331398ce66cbba872734e1615902940e0a", default-features = false }
+serde_json = "1"
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"

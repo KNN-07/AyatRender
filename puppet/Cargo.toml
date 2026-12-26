@@ -1,0 +1,10 @@
+[package]
+name = "kiko"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+ayatsuri-format = { git = "https://github.com/Ayatsuri2D/ayatsuri_2d", rev = "c103e5331398ce66cbba872734e1615902940e0a" }
+ayatsuri-core = { git = "https://github.com/Ayatsuri2D/ayatsuri_2d", rev = "c103e5331398ce66cbba872734e1615902940e0a" }
+resvg = { version = "0.47", default-features = false }

@@ -1,0 +1,17 @@
+{
+  "name": "ayatrender-desktop",
+  "productName": "AyatRender",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "main.mjs",
+  "engines": { "node": ">=22.12.0" },
+  "scripts": {
+    "start": "electron .",
+    "test": "node --check main.mjs && node --check preload.cjs && node --check smoke.mjs && node --test *.test.mjs",
+    "test:smoke": "node smoke.mjs"
+  },
+  "devDependencies": {
+    "electron": "45.8.2"
+  }
+}

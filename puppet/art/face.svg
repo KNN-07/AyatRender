@@ -1,0 +1,14 @@
+<path fill="url(#skin)" stroke="#83374a" stroke-width="5" d="M448 151C245 150 174 270 200 423C217 531 233 566 298 608C348 641 414 681 450 682C486 681 552 641 602 608C667 566 683 531 700 423C726 270 655 150 448 151Z"/>
+<path fill="#f7858b" opacity=".48" d="M210 300L279 243L603 250L688 359Q667 471 651 518L658 410L635 326Q606 376 544 409Q566 384 565 318Q504 382 392 395Q424 366 419 309Q384 363 279 405L297 368Q266 428 253 537Q213 457 210 300Z"/>
+<ellipse cx="294" cy="520" rx="101" ry="53" fill="url(#blush)"/>
+<ellipse cx="606" cy="520" rx="101" ry="53" fill="url(#blush)"/>
+<ellipse cx="450" cy="530" rx="31" ry="21" fill="url(#blush)" opacity=".52"/>
+<path fill="#cf6666" d="M446 526Q455 536 457 533Q453 542 446 536Z"/>
+<ellipse cx="448" cy="525" fill="white" rx="5" ry="3"/>
+<path stroke="#ee7a78" opacity=".78" stroke-width="2.5" d="M270 528l7-10M284 534l10-16M302 532l9-13M319 529l7-10M566 530l7-10M582 534l10-16M600 532l9-13M618 529l7-10"/>
+<path fill="#fff4e9" d="M266 509q15-6 23 0q-12 9-23 0M610 509q15-6 23 0q-12 9-23 0"/>
+<path fill="#f9a096" opacity=".62" d="M430 620Q450 628 469 620Q451 637 430 620"/>
+<g fill="#d5706a" opacity=".65">
+<circle cx="339" cy="536" r="2.8"/><circle cx="351" cy="523" r="2"/><circle cx="362" cy="533" r="1.5"/>
+<circle cx="558" cy="530" r="2.4"/><circle cx="549" cy="522" r="1.8"/><circle cx="538" cy="535" r="2"/>
+</g>

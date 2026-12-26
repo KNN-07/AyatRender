@@ -1,0 +1,55 @@
+<defs>
+<linearGradient id="night" x2=".16" y2="1">
+ <stop stop-color="#252443"/><stop offset=".32" stop-color="#414776"/><stop offset=".54" stop-color="#212443"/><stop offset=".87" stop-color="#302949"/><stop offset="1" stop-color="#744667"/>
+</linearGradient>
+<linearGradient id="depth" x2="0" y2="1">
+ <stop stop-color="#292040"/><stop offset=".68" stop-color="#16152e"/><stop offset=".9" stop-color="#352344"/><stop offset="1" stop-color="#754869"/>
+</linearGradient>
+<linearGradient id="lock" x2=".22" y2="1">
+ <stop stop-color="#33355f"/><stop offset=".36" stop-color="#525d98"/><stop offset=".5" stop-color="#383967"/><stop offset=".76" stop-color="#222240"/><stop offset="1" stop-color="#4b375c"/>
+</linearGradient>
+<linearGradient id="gleam" x2="1" y2=".14">
+ <stop stop-color="#a8b7ff"/><stop offset=".44" stop-color="#7683d1"/><stop offset="1" stop-color="#595f9c"/>
+</linearGradient>
+<linearGradient id="rim" x2=".1" y2="1">
+ <stop stop-color="#ada9ec"/><stop offset=".45" stop-color="#8076be"/><stop offset=".86" stop-color="#ef90a8"/><stop offset="1" stop-color="#ffc28f"/>
+</linearGradient>
+<linearGradient id="ear" x2=".1" y2="1">
+ <stop stop-color="#53294d"/><stop offset=".38" stop-color="#b4506a"/><stop offset=".72" stop-color="#ff9791"/><stop offset="1" stop-color="#ffe4c5"/>
+</linearGradient>
+<linearGradient id="fluff" x2=".04" y2="1">
+ <stop stop-color="#fff6e8"/><stop offset=".54" stop-color="#ffd4c3"/><stop offset="1" stop-color="#ed8e98"/>
+</linearGradient>
+<linearGradient id="gold" x2=".35" y2="1">
+ <stop stop-color="#fff6b8"/><stop offset=".22" stop-color="#ffdc70"/><stop offset=".5" stop-color="#ffa532"/><stop offset=".61" stop-color="#fff1a1"/><stop offset=".83" stop-color="#ffc64d"/><stop offset="1" stop-color="#e47224"/>
+</linearGradient>
+<radialGradient id="skin" cx=".5" cy=".58" r=".51">
+ <stop stop-color="#fff6eb"/><stop offset=".64" stop-color="#ffebdc"/><stop offset=".88" stop-color="#ffdacb"/><stop offset="1" stop-color="#ffacaa"/>
+</radialGradient>
+<radialGradient id="blush"><stop stop-color="#ff737e" stop-opacity=".65"/><stop offset="1" stop-color="#ff6b81" stop-opacity="0"/></radialGradient>
+<linearGradient id="white" x2="0" y2="1">
+ <stop stop-color="#b397b4"/><stop offset=".32" stop-color="#f5eaf7"/><stop offset=".68" stop-color="#fffefa"/><stop offset="1" stop-color="#fff3e9"/>
+</linearGradient>
+<linearGradient id="iris" x2="0" y2="1">
+ <stop stop-color="#24132d"/><stop offset=".26" stop-color="#662340"/><stop offset=".54" stop-color="#e95321"/><stop offset=".76" stop-color="#ff9d14"/><stop offset="1" stop-color="#fff777"/>
+</linearGradient>
+<linearGradient id="ink" x2="1" y2="0">
+ <stop stop-color="#772941"/><stop offset=".27" stop-color="#28152c"/><stop offset=".7" stop-color="#301932"/><stop offset="1" stop-color="#8d3b52"/>
+</linearGradient>
+<linearGradient id="lip" x2="0" y2="1">
+ <stop stop-color="#84213e"/><stop offset="1" stop-color="#fb6776"/>
+</linearGradient>
+<linearGradient id="jacket" x2=".24" y2="1">
+ <stop stop-color="#ffce63"/><stop offset=".28" stop-color="#ff9e21"/><stop offset=".75" stop-color="#ff6616"/><stop offset="1" stop-color="#ec4019"/>
+</linearGradient>
+<linearGradient id="cuff" x2=".85" y2=".55">
+ <stop stop-color="#ffb845"/><stop offset=".48" stop-color="#ff831c"/><stop offset="1" stop-color="#ed4219"/>
+</linearGradient>
+<linearGradient id="shade" x2=".26" y2="1">
+ <stop stop-color="#aa2632"/><stop offset="1" stop-color="#fd5418"/>
+</linearGradient>
+<linearGradient id="knit" x2=".1" y2="1">
+ <stop stop-color="#191324"/><stop offset=".45" stop-color="#282437"/><stop offset=".75" stop-color="#383349"/><stop offset="1" stop-color="#191827"/>
+</linearGradient>
+<path id="spark" d="M0-18Q2-2 14 0Q2 2 0 18Q-2 2-14 0Q-2-2 0-18Z"/>
+</defs>

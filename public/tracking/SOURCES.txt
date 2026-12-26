@@ -1,0 +1,22 @@
+Google MediaPipe tracking assets
+
+The WebAssembly module and ES module loader in wasm/ are unmodified copies
+from @mediapipe/tasks-vision 1.5.0. LICENSE and NOTICE are included verbatim
+from that package. Keep these files in sync when upgrading the dependency.
+https://registry.npmjs.org/@mediapipe/tasks-vision/-/tasks-vision-1.5.0.tgz
+
+The two unmodified model bundles come from Google's MediaPipe Models store.
+
+Face Landmarker, float16, revision 1
+https://ai.google.dev/edge/mediapipe/solutions/vision/face_landmarker
+https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task
+
+Hand Landmarker, float16, revision 1
+https://ai.google.dev/edge/mediapipe/solutions/vision/hand_landmarker
+https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task
+
+SHA-256
+359a23ccd39f2f4184bc5938d5788c859eff7f0760c36dc29b5facc3522210c8  wasm/vision_wasm_module_internal.js
+9551169cf8ba633aef26ce709ec4fc9084540b119706440f66ce8f967418cf1a  wasm/vision_wasm_module_internal.wasm
+64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff  face_landmarker.task
+fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1  hand_landmarker.task

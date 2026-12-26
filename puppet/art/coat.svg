@@ -1,0 +1,35 @@
+<path fill="url(#jacket)" stroke="#532337" stroke-width="6" d="M41 1075L53 981Q38 959 70 921Q69 812 181 789L274 782Q322 883 338 1075Z"/>
+<path fill="url(#shade)" d="M83 1062L84 1001Q102 986 155 972L78 980Q123 953 175 942L143 938Q191 905 166 815L258 807L323 1054Z"/>
+<path fill="url(#cuff)" stroke="#a3332c" stroke-width="3" d="M142 1070Q150 952 191 902L182 916L196 815L258 815Q301 928 317 1070Z"/>
+<path fill="#ffad39" d="M166 981Q194 938 221 924L182 933L232 893L270 912L279 989Q232 910 166 981"/>
+<path fill="#ffcb69" d="M69 917Q79 812 158 809L130 833L163 823Q108 844 69 917M50 956Q60 940 91 929Q62 951 60 964Z"/>
+<path fill="#fff0cf" d="M63 919Q93 864 168 870L168 901Q102 892 63 940Z"/>
+<path fill="#ffe6bc" d="M64 949Q89 914 158 911L157 919Q108 920 64 949"/>
+<path fill="#241e32" d="M63 937Q90 889 172 899L165 905Q107 899 63 943"/>
+<path stroke="#9e302c" stroke-width="3" fill="none" d="M124 838Q171 841 170 892M58 987L96 977M95 1062Q106 1000 127 986"/>
+<path fill="#ffb137" d="M52 1038Q63 998 132 985Q88 1001 82 1024L101 1014Z"/>
+<!-- padded hood -->
+<path fill="url(#jacket)" stroke="#54233b" stroke-width="6" d="M183 831Q135 812 123 757L101 709Q87 663 152 638Q206 619 316 617L357 708L328 762Q195 829 183 831Z"/>
+<path fill="#ffe797" d="M105 705Q95 655 155 641L235 630L149 656Q115 672 105 705"/>
+<path fill="url(#shade)" d="M134 778Q88 693 149 674Q255 637 342 680L368 732L302 789L230 826Z"/>
+<path fill="#701f32" d="M150 697Q238 650 340 687L343 729L294 776L195 750Z"/>
+<path fill="url(#knit)" stroke="#35162b" stroke-width="4" d="M135 724Q125 670 186 678L350 713L382 863L285 804Z"/>
+<path fill="#484053" d="M141 710Q153 655 314 724Q197 688 175 703L202 709Z"/>
+<path fill="url(#cuff)" stroke="#54233b" stroke-width="6" d="M112 715Q127 686 157 700Q250 715 331 751Q385 825 381 893L338 1074L274 1074Q259 955 216 899L232 895Q159 873 147 835L166 834Q124 813 112 715Z"/>
+<path fill="#ed4618" d="M163 829Q199 850 268 849L248 861L324 880L292 886L335 979L280 939L320 1066H288Q277 970 224 899L259 892Q175 868 163 829"/>
+<path fill="#ffce59" d="M119 714Q142 675 319 754L330 794Q268 767 154 746L124 773Z"/>
+<path fill="#fff0b4" d="M124 719Q128 704 175 710L147 713L218 730Z"/>
+<path stroke="#a0372a" stroke-width="3.5" fill="none" d="M119 743Q202 748 310 795M156 834Q192 842 243 844M231 899Q258 887 297 899"/>
+<path fill="#292035" stroke="#451c31" stroke-width="4" d="M303 745L345 754Q394 821 395 896L355 1078L319 1078L353 893Q352 839 303 745Z"/>
+<path fill="#ffecda" d="M308 756Q362 848 356 908L325 1068H339L374 895Q368 817 323 754Z"/>
+<path stroke="#ffa953" stroke-width="5" stroke-dasharray="5 8" fill="none" d="M332 761Q384 844 383 896L349 1064"/>
+<!-- draw cord -->
+<ellipse cx="282" cy="802" rx="20" ry="23" transform="rotate(-22 282 802)" fill="url(#gold)" stroke="#682934" stroke-width="3.5"/>
+<ellipse cx="282" cy="802" rx="13" ry="15" fill="#3d2333"/>
+<path stroke="#271b30" stroke-width="16" fill="none" d="M283 803Q282 856 302 898Q315 939 299 1003"/>
+<path stroke="#655676" stroke-width="3" fill="none" d="M280 808Q279 853 299 901Q311 939 296 997"/>
+<g transform="translate(299 996) rotate(11)">
+<rect x="-11" y="-10" width="22" height="46" rx="5" fill="url(#gold)" stroke="#732737" stroke-width="3"/>
+<path stroke="#ffe5a2" stroke-width="4" d="M-5-1V24"/>
+<path fill="#402137" d="M0 8L6 15L0 24L-5 15Z"/>
+</g>

@@ -1,0 +1,12 @@
+<g transform="translate(661 290) rotate(-28)" stroke-linejoin="round">
+<g stroke="#4e283c" stroke-width="4">
+<rect fill="url(#gold)" x="-43" y="-9" width="104" height="18" rx="9"/>
+<rect fill="url(#gold)" x="-25" y="19" width="85" height="12" rx="6"/>
+<path fill="url(#gold)" d="M-30-47L-18-14L16-3L-17 9L-29 44L-42 11L-76-1L-42-15Z"/>
+</g>
+<path fill="#fff7ca" d="M-30-40L-30-2L-68-2L-39-12ZM-29 36V-2H8L-21 6Z"/>
+<path fill="#b84b24" d="M-30-20L-19-2L-30 16L-41-2Z"/>
+<path fill="#ff8a18" d="M-30-14L-23-2L-30 9L-37-2Z"/>
+<path stroke="#fffce4" stroke-width="3.5" d="M18-4H48M23 23H51"/>
+<use href="#spark" fill="white" transform="translate(-4 -8) scale(.8)"/>
+</g>
