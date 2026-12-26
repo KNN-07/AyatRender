@@ -1,7 +1,17 @@
 import { useSyncExternalStore } from 'react'
 import { get, set } from 'idb-keyval'
-import type { Studio, StudioState, Scene, Mapping, Settings, Asset, Item } from './contract'
-import { Stage, pinnedPose } from './stage'
+import type {
+  Studio,
+  StudioState,
+  Scene,
+  Mapping,
+  Settings,
+  Asset,
+  Item,
+  OutputKind,
+  OutputState,
+} from './contract'
+import { Stage, pinnedPose, broadcasting } from './stage'
 import { comboFromEvent } from './ui/combo'
 import { Bridge } from './bridge'
 import { loadModel, type Rig } from './engine'
@@ -44,6 +54,10 @@ import { Capture } from './capture'
 declare global {
   interface Window {
     ayatDesktop?: {
+      platform: string
+      startOutput(kind: OutputKind, name: string, width: number, height: number, fps: number): void
+      stopOutput(kind: OutputKind): void
+      onOutput(listener: (kind: OutputKind, state: OutputState) => void): () => void
       syncShortcuts(bindings: Record<string, string>): void
       onAction(listener: (id: string) => void): () => void
     }
@@ -77,7 +91,10 @@ const shortcuts: Record<string, string> = {
   ...Object.fromEntries(expressions.map((name, i) => ['expression:' + name, String(i + 1)])),
   ...Object.fromEntries(motions.map((name, i) => ['motion:' + name, 'Shift+' + (i + 1)])),
 }
+const idleOutput = (name: string): OutputState => ({ name, status: 'off', fps: 0, error: '' })
 let state: StudioState = {
+  platform: window.ayatDesktop?.platform ?? 'web',
+  outputs: { camera: idleOutput('auto'), spout: idleOutput('AyatRender'), ndi: idleOutput('AyatRender') },
   ready: false,
   loading: 'Loading Kiko',
   error: '',
@@ -373,15 +390,32 @@ function onKey(e: KeyboardEvent) {
 
 let camId = 0,
   micId = 0
+function outputStatus(kind: OutputKind, output: OutputState) {
+  const dropped = state.outputs[kind].status === 'live' && output.status === 'error'
+  publish({ outputs: { ...state.outputs, [kind]: output } })
+  if (dropped) fail(output.error)
+}
 export const studio: Studio = {
+  startOutput(kind, name) {
+    const desktop = window.ayatDesktop
+    if (!desktop || !state.ready || !['off', 'error'].includes(state.outputs[kind].status)) return
+    const { width, height, fps } = state.settings
+    const outputName = name.trim() || (kind === 'camera' ? 'auto' : 'AyatRender')
+    outputStatus(kind, { ...idleOutput(outputName), status: 'starting' })
+    desktop.startOutput(kind, outputName, width, height, fps)
+  },
+  stopOutput(kind) {
+    const output = state.outputs[kind]
+    if (!window.ayatDesktop || output.status === 'off' || output.status === 'stopping') return
+    outputStatus(kind, { ...output, status: 'stopping' })
+    window.ayatDesktop.stopOutput(kind)
+  },
   openLab: () => publish({ labOpen: true }),
   closeLab: () => publish({ labOpen: false }),
   attach: (canvas) => stage.attach(canvas, studio, current),
   patch(patch) {
-    if (
-      state.recording &&
-      ('width' in patch || 'height' in patch || 'fps' in patch || 'recordAudio' in patch)
-    )
+    if (state.recording && 'recordAudio' in patch) return
+    if ((state.recording || broadcasting(state)) && ('width' in patch || 'height' in patch || 'fps' in patch))
       return
     const before = state.settings
     const settings = { ...before, ...patch }
@@ -736,6 +770,7 @@ function frame(now: number) {
     lastPose = values
     lastRise = movement.rise
     stage.draw(state, rig, values, dt, movement.rise)
+    if (rig && broadcasting(state)) document.dispatchEvent(new Event('ayat:frame'))
     frames++
     if (now - lastStats >= 90) {
       lastStats = now
@@ -756,6 +791,7 @@ function frame(now: number) {
       })
     }
   } catch (e) {
+    for (const kind of Object.keys(state.outputs) as OutputKind[]) studio.stopOutput(kind)
     rig?.dispose()
     rig = undefined
     publish({ ready: false })
@@ -763,6 +799,7 @@ function frame(now: number) {
   }
 }
 export async function boot() {
+  window.ayatDesktop?.onOutput(outputStatus)
   let startScene = defaultScene
   try {
     const saved = await get<Session>(sessionKey)

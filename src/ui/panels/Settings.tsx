@@ -42,6 +42,7 @@ export function SettingsPanel({ s, go }: PanelProps) {
         <p className="note">Keys work while the stage has focus. Hold Shift for larger steps. <button type="button" onClick={() => go('hotkeys')}>Change hotkeys</button></p>
       </Section>
       <Section title="About">
+        {window.ayatDesktop && <p className="note"><a href="https://ndi.video/" target="_blank" rel="noreferrer">NDI®</a> is a registered trademark of Vizrt NDI AB.</p>}
         <p className="note">Models are rendered by the Ayatsuri2D engine. <a href="/engine/Ayatsuri2D-LICENSE.txt" target="_blank" rel="noreferrer">Engine license</a></p>
       </Section>
     </>

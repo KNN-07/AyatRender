@@ -1,0 +1,17 @@
+[workspace]
+members = ["camera", "ndi", "spout"]
+resolver = "3"
+
+[package]
+name = "ayat-output"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+ayat-camera = { path = "camera" }
+ayat-ndi = { path = "ndi" }
+ayat-spout = { path = "spout" }
+
+[profile.release]
+strip = true

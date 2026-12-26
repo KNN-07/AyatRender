@@ -1,71 +1,138 @@
-# AyatRender
+<h1 align="center"><img src="docs/brand/banner.png" width="100%" alt="AyatRender — Real-time 2D avatar studio"></h1>
 
-A local performance studio for 2D avatars. The renderer uses the [Ayatsuri2D](https://github.com/Ayatsuri2D/ayatsuri_2d/tree/c103e5331398ce66cbba872734e1615902940e0a) Rust runtime compiled to WebAssembly. The project includes a browser app, an Electron desktop app, an optional local plugin bridge, and the AyatLink iOS face tracker.
+<p align="center">
+  Bring a 2D avatar to life with your webcam, microphone or iPhone.<br>
+  Build a scene, perform with hotkeys and send the finished picture to OBS.
+</p>
 
-## Open the studio
+<p align="center">
+  <a href="#get-started"><b>Get started</b></a> ·
+  <a href="#explore-the-studio">Studio tour</a> ·
+  <a href="#stream-to-obs">OBS setup</a> ·
+  <a href="#track-with-an-iphone-or-ipad">iPhone tracking</a> ·
+  <a href="docs/brand/README.md">Brand kit</a>
+</p>
 
-**Linux x86-64 archive** — Extract the archive, keep the folder intact, and run the AyatRender executable inside. Use a graphical desktop with WebGL 2 and Chromium sandbox support. The archive is unsigned. The two models and local tracking assets are included. No account is needed.
+[![AyatRender with Kiko on the Apricot stage, the model library on the left and expression and motion controls below](docs/media/studio.png)](docs/media/studio.png)
 
-**From source** — Use Node.js 24 or newer with npm. For the browser, run these in the project folder and open [the local studio](http://127.0.0.1:4187) in a current desktop Chromium browser.
+AyatRender runs locally in a browser or as a desktop app. It uses the [Ayatsuri2D runtime](https://github.com/Ayatsuri2D/ayatsuri_2d/tree/c103e5331398ce66cbba872734e1615902940e0a) to animate rigged **AOM** and **Live2D Cubism** models. Two versions of Kiko are included, so you can try the studio without importing a model or turning on a camera.
+
+## Get started
+
+### Try it in your browser
+
+Use Node.js 24 or newer, npm and a desktop Chromium browser with WebGL 2.
 
 ```sh
+git clone https://github.com/KNN-07/AyatRender.git
+cd AyatRender
 npm ci
 npm run dev
 ```
 
-For the [desktop app](desktop/README.md), install both dependency sets. The desktop command builds the app and opens it on the computer running the command.
+Open [the local studio](http://127.0.0.1:4187). In **Model**, enable **Look at cursor**, then move across the stage. Press **2** to wink and **Shift + 3** to bounce. Press **0** to return to neutral.
+
+### Run the desktop app
+
+Choose desktop for global hotkeys, an always-on-top output window and direct video feeds. Install current stable Rust with Cargo, then run these commands from the same checkout after `npm ci`.
 
 ```sh
-npm ci
 npm --prefix desktop ci
 npm run desktop
 ```
 
-Use the same entry point each time. The desktop app, development server and production preview store their libraries separately. Browser storage can be cleared by the browser or operating system. Keep the original files.
+If you have a portable desktop archive, extract the whole folder and launch **AyatRender** inside it. The native video helper is included. Camera drivers and receiver plugins are separate. [Desktop setup](desktop/README.md) · [Video output requirements](native/README.md)
 
-## First performance
+## Explore the studio
 
-1. **Model** opens Kiko or Kiko Mint. Drag to place the model. Scroll or pinch to zoom and double-click to reset. Turn on Look at cursor to move the head without camera access.
-2. **Camera** and **Mic** are off at startup. Turn them on separately. In Tracking, select devices, look straight ahead, and choose Set resting pose. Hand tracking is optional. A model needs rigged hand parameters to show finger movement.
-3. **Mapping** connects inputs to model parameters and lets you change ranges, invert axes or hold values. **iPhone → Face Lab** adds per-input response curves, calibration, delay, smoothing, live monitoring, equation outputs and JSON profiles. After adding named outputs, run Map automatically again or assign individual outputs in Mapping. Automatic mapping replaces manual assignments.
-4. **Perform** with 1–7 for expressions, 0 for neutral, Shift+1–4 for motions, Space to stop and R to reset. Reassign actions in Hotkeys. The desktop menu optionally enables global combinations with Ctrl, Alt or Meta. In a browser keep the studio tab visible and focused for shortcuts.
-5. Add backgrounds, layers and effects. **Items → Live models** adds puppets driven by the same input stream, with up to three different extra rigs. Hide, lock, reorder, mirror or attach items to head movement. Save a named scene in Scenes. Reusing a name updates that scene. Scene JSON references local library IDs. It does not embed imported files.
-6. **Output** opens the stage without controls. Use a window capture source in OBS. For reliable chroma keying select a solid green or blue backdrop. Desktop supports transparent window output when the compositor and capture method preserve alpha. In the browser, transparent PNGs preserve alpha even if window capture does not.
-7. **Photo** downloads a PNG. **Record** starts recording and a second press saves the video. Enable Record microphone with Mic already on to record voice. Recording buffers data in memory, so use OBS for long sessions. FPS and resolution are targets and depend on the GPU and encoder.
+### Dress the scene
 
-### Import
+Drag your avatar into position and scroll or pinch to zoom. Pin a crown to the head, layer animated images, add another puppet or switch to a video backdrop. Save the arrangement in **Scenes** and assign it a key in **Hotkeys**.
 
-Open a self-contained .aom, or a folder or ZIP containing one .model3.json, its .moc3, texture pages and sidecars. Keep paths intact. For multiple models use separate bundles. The studio loads physics, expressions and motions, with support depending on the particular rig. It rejects archives over 384 MiB uncompressed or 2,048 entries. Imported models, media, hotkeys, profile settings, per-model mappings and scenes stay in local storage. Animated images use ImageDecoder where supported. A static frame is the fallback.
+[![Kiko Mint winks on the Midnight stage with a crown attached to her head and sparkles on a separate layer](docs/media/items.png)](docs/media/items.png)
 
-## iPhone and iPad
-
-Open [AyatLink.xcodeproj](ios/AyatLink.xcodeproj) on a Mac in Xcode 15 or newer, select your development team, sign, and run on an iOS 16+ device with ARKit face tracking. See [the device instructions](ios/README.md).
-
-- Desktop users can enable **AyatRender → AyatLink phone relay (LAN)**. Browser users run `npm run link` in another terminal.
-- Select **iPhone → Connect → AyatLink** and turn on Phone link. Enter the displayed private IPv4 address and six-digit code in AyatLink. The phone sends expression coefficients and pose, with no images or audio.
-- Use only trusted private Wi-Fi. The pairing code and tracking frames travel in cleartext. UDP adapters have no authentication. Keep the code off stream and shut down the relay after use.
-- The [relay guide](link/README.md) covers experimental external trackers, ports and the wire format. The desktop returns to webcam or idle control when phone frames expire.
-
-## Connections
-
-| Direction | Setup |
+| During a performance | Default control |
 | --- | --- |
-| Plugin into AyatRender | Enable Plugin bridge (local) in the desktop menu or run `npm run bridge`. Turn on Allow local plugins in Settings and approve expected requests only. [API subset and limits](bridge/README.md) |
-| AyatRender into VTube Studio | In Face Lab → Send, select the actual VTube Studio API port and approve the connection in VTube Studio. Avoid running the local plugin bridge on that port. |
-| AyatRender into a VMC receiver | Run the phone relay, enable Phone link and VMC in Face Lab, and receive expression values on 127.0.0.1 UDP 39539. [Profiles and equations](src/lab/README.md) |
+| Trigger an expression or clear it | **1–7** or **0** |
+| Play Nod, Shake, Bounce or Sway | **Shift + 1–4** |
+| Stop a motion | **Space** |
+| Reset the model position | **R** or double-click the stage |
+| Take a PNG photo | **P** |
+| Toggle the clean output window | **O** |
 
-All camera, microphone, LAN and plugin functions are opt-in. Avoid running multiple studios connected to the same receiver.
+The [compact browser layout](docs/media/mobile-web.png) keeps the performance controls below the stage. Desktop users can enable global combinations with Ctrl, Alt or Meta in the AyatRender menu.
+
+### Tune a performance in Face Lab
+
+Turn on **Camera** for face tracking or **Mic** for lip sync. In **Tracking**, face forward and choose **Set resting pose**. Enable hand tracking if your model has the matching controls. **Mapping** lets you assign signals to model parameters, invert a range or hold a value.
+
+Open **Tracking → Face Lab** to adjust how a movement reaches the rig. For example, shape the jaw curve to ignore small resting movements, then use a formula to combine jaw opening and microphone volume.
+
+| [![The jawOpen curve with tracked and adjusted signals](docs/media/curves.png)](docs/media/curves.png) | [![The MouthOpen formula with a live face preview](docs/media/equations.png)](docs/media/equations.png) |
+| --- | --- |
+| **Inputs** · Edit a response curve and watch the result. | **Outputs** · Combine inputs, set limits and save a profile. |
+
+These screenshots use simulated face movements. [Explore the formula reference, presets and JSON format](src/lab/README.md).
+
+### Bring your own model
+
+Choose **Model → Import file** for a self-contained `.aom` or ZIP. Use **Folder** for an unpacked model. Keep the `.model3.json`, `.moc3`, texture pages, physics, expressions and motions together with their original paths.
+
+- Use one model per bundle. The import limit is 384 MiB uncompressed and 2,048 entries.
+- **Items → Live models** adds up to three more distinct rigs that follow the same inputs.
+- Models, media and settings stay in local browser or desktop storage. Each app origin has a separate library. Scene JSON references local assets, so keep the original files.
+
+## Stream to OBS
+
+The **top-bar Output button** opens a clean window. The **Output panel in the sidebar** controls video feeds, resolution, frame rate and recording.
+
+| Destination | Choose this when | Receiver setup |
+| --- | --- | --- |
+| [Clean window](https://obsproject.com/kb/window-capture-sources) | You want a quick browser or desktop setup | Capture **AyatRender Output** in OBS. Use a solid backdrop and chroma key if window transparency is unavailable. |
+| [Virtual camera](native/camera/README.md) | You need a webcam source for OBS or a video call | Start it in AyatRender, then select the device in the receiving app. Requires v4l2loopback on Linux, OBS Virtual Camera on Windows, or OBS plus a Python adapter on macOS. |
+| [Spout2](native/spout/README.md) | You want transparent video on the same Windows PC | Install the [OBS Spout2 plugin](https://github.com/Off-World-Live/obs-spout2-plugin/releases), add **Spout2 Capture** and select the sender on the same GPU. |
+| [NDI®](https://ndi.video/) | You want another computer on your network to receive the stage | Install the [NDI 6 runtime](native/ndi/README.md) and use [DistroAV](https://github.com/DistroAV/DistroAV) in OBS. Start the named sender on a trusted network only. |
+
+[![The Linux desktop Output panel with virtual camera and NDI controls and the Windows-only Spout2 indicator](docs/media/desktop-output.png)](docs/media/desktop-output.png)
+
+**For transparent video**, set **Backdrop → Transparent** and use Spout2 or NDI. Virtual cameras composite transparent pixels over black. The three direct outputs send video only. Route audio separately in OBS. NDI sources can be discovered and viewed by other receivers on your network.
+
+**For calls**, use either the AyatRender virtual camera or [OBS Virtual Camera](https://obsproject.com/kb/virtual-camera-guide) after composing your scene in OBS. Only one app can produce the same virtual camera feed at a time.
+
+**For a local clip**, press **Record** and press it again to save. Turn on **Mic** and **Record microphone** first for voice. Use OBS for long sessions since local recording buffers video in memory.
+
+## Track with an iPhone or iPad
+
+<img src="ios/AyatLink/Assets.xcassets/AppIcon.appiconset/AppIcon.png" align="right" width="82" alt="AyatLink app icon">
+
+**AyatLink** sends head pose and 52 ARKit expression coefficients. Camera images and audio stay on the device.
+
+1. Open the [Xcode project](ios/AyatLink.xcodeproj) on a Mac with Xcode 15 or newer. Sign and run it on an iOS 16+ device with ARKit face tracking.
+2. On desktop, enable **AyatRender → AyatLink phone relay (LAN)**. For the browser app, run `npm run link` in another terminal.
+3. Select **iPhone → Connect → AyatLink**, enable **Phone link** and enter the displayed address and six-digit code on your phone.
+
+Use trusted private Wi-Fi. Pairing and face data travel in cleartext. Keep the pairing code off stream. [iOS setup](ios/README.md) · [Other trackers and network ports](link/README.md)
+
+## Connect other tools
+
+| Workflow | How to connect |
+| --- | --- |
+| Control AyatRender from a plugin | Enable **Plugin bridge (local)** in the desktop menu or run `npm run bridge`. Turn on **Settings → Allow local plugins** and approve the expected client. [Supported requests](bridge/README.md) |
+| Drive VTube Studio | Use **Face Lab → Send** and authorize the plugin in VTube Studio. Keep the inbound bridge off if both programs use port 8001. |
+| Send VMC expressions | Enable the phone relay and VMC in Face Lab. The local receiver listens on UDP port 39539. [Signal routing](src/lab/README.md) |
 
 ## Compatibility
 
-This is an independent implementation. It covers part of the workflows described in [VTube Studio](https://denchisoft.com/), its [API](https://github.com/DenchiSoft/VTubeStudio), and [VBridger](https://store.steampowered.com/app/1898830/VBridger/). It does not provide complete product parity.
+AyatRender is an independent project. The [VTube Studio API](https://github.com/DenchiSoft/VTubeStudio) integration covers a subset of requests. Face Lab uses its own profiles and cannot load proprietary [VBridger](https://store.steampowered.com/app/1898830/VBridger/) settings. Steam Workshop, VNet multiplayer, Twitch redeems and NVIDIA-specific tracking are outside this build.
 
-- There is no Steam Workshop or VNet session integration, native Twitch redeems, NVIDIA-specific tracker, virtual-camera driver, NDI or Spout output.
-- Face Lab uses its own JSON and expression language. It cannot read proprietary VBridger settings. It targets one external VTube Studio instance at a time. VMC sends blend shapes only. Third-party tracking apps and VTS interoperation need testing with real devices and installed products.
-- Single active expression and motion per main model. Attachments follow estimated head transforms, without individual art-mesh anchoring. Imported models vary. The [engine notes](engine/README.md) describe rendering limits, including omitted motion audio, events and pose3 switching.
-- The iOS deliverable is source. Xcode compilation, signing and live ARKit capture require Apple hardware. Linux checks exercise Swift parsing, the portable tracking math and relay protocol. Automated browser tests use software WebGL, simulated camera and mic streams and synthetic phone frames.
+- The main model plays one expression and one motion at a time. Head attachments estimate the head transform. See [engine limitations](engine/README.md) for motion audio, events and pose switching.
+- Direct video output is experimental. Linux tests use simulated camera and NDI endpoints. Windows and macOS checks cover compilation. Live hardware, actual OBS reception, third-party trackers and capture transparency still need verification on each target system.
+- The iOS companion is provided as source. Live ARKit tracking, signing and Xcode compilation need Apple hardware.
 
-## Development and verification
+<details>
+<summary><strong>Development, tests and packaging</strong></summary>
+
+The browser build includes a precompiled WebAssembly runtime. Rust is required to rebuild it, run the fixture test and compile the desktop video helper.
 
 ```sh
 npm run build
@@ -74,12 +141,21 @@ npx playwright install chromium
 npm run test:e2e
 npm run test:tracking
 npm run test:engine
+npm run build:outputs
+npm run test:outputs
 npm --prefix desktop test
 npm --prefix desktop run test:smoke
+npm --prefix desktop run test:outputs
 ios/Tests/check.sh
 ```
 
-Stop the development server before running the end-to-end test, which uses port 4187. The engine fixture test needs Rust. The desktop smoke test needs a display. The portable iOS tests need Swift. The built app serves precompiled WASM. [Engine rebuild instructions](engine/README.md), [original rig sources](puppet/README.md) and [local tracking assets](public/tracking/SOURCES.txt) are included. Run `npm run package:linux` on Linux after installing both dependency sets to rebuild the archive.
+To create portable archives on Linux, run `npm run package:linux` or `npm run package:windows` after installing both npm dependency sets. The Windows cross-build requires the `x86_64-pc-windows-gnu` Rust target, MinGW-w64 linker, curl, unzip and Python 3. It verifies the Electron distribution against the installed package's checksum list.
+
+Stop the dev server before running browser tests on port 4187. Electron tests need a display. The desktop output test uses Linux and a C compiler. The portable iOS checks need Swift. Run `npm run docs:media` to regenerate the brand graphics and browser screenshots. The Linux output test saves its desktop capture in `desktop/test-results/outputs.png`.
+
+[Engine build](engine/README.md) · [Native senders](native/README.md) · [Puppet generator](puppet/README.md) · [Tracking assets](public/tracking/SOURCES.txt) · [Brand assets](docs/brand/README.md)
+
+</details>
 
 ## Ayatsuri2D licensing and credits
 
@@ -88,3 +164,5 @@ Ayatsuri2D uses different licenses for different components. At [the pinned revi
 When distributing the runtime, keep the [full MIT notice](public/engine/Ayatsuri2D-LICENSE.txt) with it, including the 2026 copyrights of the Sakura Motion Project and The Ayatsuri2D Project. The browser and desktop builds place this file beside `ayatrender.wasm`. The [engine notice](engine/NOTICE) preserves the upstream provenance for `openmoc3`. These component licenses do not assign a license to AyatRender's original code or artwork.
 
 Other notices cover [runtime dependencies](public/engine/ThirdParty-LICENSES.txt), [frontend dependencies](public/Frontend-LICENSES.txt) and MediaPipe ([license](public/tracking/LICENSE), [notice](public/tracking/NOTICE)). The original Kiko art and generator are included. No proprietary Cubism SDK is bundled.
+
+The native senders include [additional dependency notices](native/THIRD-PARTY.txt). NDI® is a registered trademark of Vizrt NDI AB.

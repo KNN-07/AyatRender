@@ -45,6 +45,12 @@ function grainPattern() {
   return ctx.createPattern(grain, 'repeat')!
 }
 
+export function broadcasting(state: StudioState) {
+  return Object.values(state.outputs).some((output) =>
+    ['starting', 'live', 'stopping'].includes(output.status),
+  )
+}
+
 export class Stage {
   canvas = document.createElement('canvas')
   private scratch = document.createElement('canvas')
@@ -163,7 +169,7 @@ export class Stage {
     // Scale only the interactive preview. Photos, recordings and output always
     // render at the selected resolution, including when the app is minimized.
     const scale =
-      full || state.recording || state.output || !this.view
+      full || state.recording || state.output || broadcasting(state) || !this.view
         ? 1
         : Math.min(
             1,
@@ -332,6 +338,7 @@ export class Stage {
     this.events = new AbortController()
     const options = { signal: this.events.signal }
     canvas.style.touchAction = 'none'
+    canvas.dataset.ayatStage = 'true'
     const pointers = new Map<number, { x: number; y: number }>()
     let pinch: { id: string; distance: number; scale: number } | undefined
     const distance = () => {

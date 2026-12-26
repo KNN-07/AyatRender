@@ -26,7 +26,7 @@ try {
   assert.deepEqual(await page.evaluate(() => [
     typeof window.require, typeof window.process, Object.keys(window.ayatDesktop).sort(),
     window.open('https://example.invalid') === null,
-  ]), ['undefined', 'undefined', ['onAction', 'syncShortcuts'], true])
+  ]), ['undefined', 'undefined', ['onAction', 'onOutput', 'platform', 'startOutput', 'stopOutput', 'syncShortcuts'], true])
   assert.deepEqual(await desktop.evaluate(({ BrowserWindow, Menu }) => {
     const win = BrowserWindow.getAllWindows()[0]
     return [win.webContents.getBackgroundThrottling(),

@@ -1,0 +1,11 @@
+[package]
+name = "ayat-ndi"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+libloading = "0.8.9"
+
+[target.'cfg(unix)'.dev-dependencies]
+tempfile = "3"

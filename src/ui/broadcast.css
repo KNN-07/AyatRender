@@ -1,0 +1,55 @@
+/* Native video outputs. Apricot marks a running output, red stays reserved for recording. */
+.studio .broadcasts { display: grid; gap: 8px; margin: 0 -6px; }
+.studio .broadcast { min-width: 0; padding: 11px 12px 12px; border-radius: 10px; background: var(--raised); }
+.studio .broadcast form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 9px; margin: 0; }
+.studio .broadcast header { display: flex; align-items: center; gap: 9px; min-height: 22px; }
+.studio .broadcast header svg { flex: none; color: var(--soft); }
+.studio .broadcast h4 { flex: 1; min-width: 0; margin: 0; font-size: 13.5px; font-weight: 700; }
+.studio .broadcast .note { color: var(--soft); overflow-wrap: anywhere; }
+.studio .broadcast .note b { color: var(--text); font-weight: 650; }
+.studio .broadcast .state { color: var(--soft); font-size: 12px; font-weight: 600; white-space: nowrap; }
+.studio .broadcast .rate { color: var(--soft); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.studio .broadcast .save .btn { min-width: 62px; background: var(--edge); }
+.studio .broadcast .save .btn:hover:not(:disabled) { background: #4a4a52; }
+.studio .broadcast .save input:disabled { color: var(--soft); border-color: transparent; }
+
+.studio .broadcast:is([data-state='starting'], [data-state='live'], [data-state='stopping']) { background: var(--accent-wash); }
+.studio .broadcast:is([data-state='starting'], [data-state='live'], [data-state='stopping']) :is(.state, header svg) { color: var(--accent-hi); }
+.studio .broadcast[data-state='live'] .state { padding: 2px 8px; border-radius: 6px; background: var(--accent); color: var(--on-accent); font-weight: 700; }
+.studio .broadcast:is([data-state='starting'], [data-state='stopping']) header svg { animation: breathe 1.1s ease-in-out infinite alternate; }
+.studio .broadcast[data-state='error'] .state { color: #ff8c85; }
+.studio .broadcast[data-state='unavailable'] { padding-block: 9px; background: none; box-shadow: inset 0 0 0 1px var(--line); }
+.studio .broadcast[data-state='unavailable'] :is(h4, .state, svg) { color: var(--faint); }
+
+.studio .fault { display: flex; gap: 8px; padding: 9px 10px; border-radius: var(--r); background: #381b1a; font-size: 12.5px; line-height: 1.45; }
+.studio .fault svg { flex: none; margin-top: 1px; color: #ff8c85; }
+.studio .fault span { min-width: 0; max-height: 9em; overflow: auto; overflow-wrap: anywhere; }
+
+.studio .broadcast summary { width: max-content; min-height: 24px; border-radius: 5px; color: var(--soft); font-size: 12.5px; font-weight: 600; line-height: 24px; cursor: pointer; }
+.studio .broadcast summary:hover { color: var(--text); }
+.studio .broadcast details > div { display: grid; gap: 7px; padding-top: 4px; }
+.studio .broadcast details code { padding: 8px 10px; border-radius: var(--r); background: var(--bg); color: var(--text); user-select: all; }
+.studio .legal { color: var(--soft); font-size: 11.5px; line-height: 1.5; }
+.studio .legal a { color: inherit; text-underline-offset: 3px; }
+.studio .legal a:hover { color: var(--text); }
+
+.studio .quality { display: flex; flex-direction: column; gap: 10px; }
+.studio .quality:disabled .segmented { opacity: .5; }
+.studio .quality:disabled .segmented :is(label, input) { cursor: default; }
+.studio .quality:disabled .segmented label:hover input:not(:checked) + span { color: var(--soft); }
+
+/* Top bar link, present only while video leaves the app */
+.studio .on-air { display: flex; align-items: center; gap: 7px; flex: none; height: 34px; padding: 0 12px; border-radius: var(--r); background: var(--accent-wash); color: var(--accent-hi); font-weight: 650; white-space: nowrap; transition: background .15s; }
+.studio .on-air:hover { background: #4a3324; }
+.studio .on-air[data-live] { background: var(--accent); color: var(--on-accent); }
+.studio .on-air[data-live]:hover { background: var(--accent-hi); }
+.studio .on-air:not([data-live]) svg { animation: breathe 1.1s ease-in-out infinite alternate; }
+
+@media (max-width: 900px) {
+  .studio .broadcast .save :is(input, .btn) { height: 40px; }
+  .studio .broadcast summary { min-height: 32px; line-height: 32px; }
+  .studio .on-air { padding: 0 10px; }
+}
+@media (max-width: 460px) {
+  .studio .on-air span { display: none; }
+}

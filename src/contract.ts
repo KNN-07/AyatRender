@@ -35,7 +35,16 @@ export type Scene = {
   motion: string
   loop: boolean
 } // background = asset ID or 'color' or 'transparent', expression '' = neutral. motion '' stopped
+export type OutputKind = 'camera' | 'spout' | 'ndi'
+export type OutputState = {
+  name: string
+  status: 'off' | 'starting' | 'live' | 'stopping' | 'error'
+  error: string
+  fps: number
+}
 export type StudioState = {
+  platform: string
+  outputs: Record<OutputKind, OutputState>
   info?: import('./engine').RigInfo
   phoneTracking: boolean
   labOpen: boolean
@@ -72,6 +81,8 @@ export type StudioState = {
   apiConnected: boolean
 }
 export interface Studio {
+  startOutput(kind: OutputKind, name: string): void
+  stopOutput(kind: OutputKind): void
   openLab(): void
   closeLab(): void
   attach(canvas: HTMLCanvasElement | null): void // ref callback, handles drag, wheel, touch, double click reset

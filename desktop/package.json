@@ -9,6 +9,7 @@
   "scripts": {
     "start": "electron .",
     "test": "node --check main.mjs && node --check preload.cjs && node --check smoke.mjs && node --test *.test.mjs",
+    "test:outputs": "node outputs-smoke.mjs",
     "test:smoke": "node smoke.mjs"
   },
   "devDependencies": {

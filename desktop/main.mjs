@@ -1,4 +1,5 @@
-import { app, BrowserWindow, dialog, globalShortcut, Menu } from 'electron'
+import { app, BrowserWindow, dialog, globalShortcut, Menu, shell } from 'electron'
+import { bindOutputs } from './outputs.mjs'
 import { join } from 'node:path'
 import { origin, serveStudio } from './server.mjs'
 import { startService } from './services.mjs'
@@ -9,7 +10,7 @@ const preferences = {
   sandbox: true, contextIsolation: true, nodeIntegration: false,
   backgroundThrottling: false, webSecurity: true,
 }
-let studio, output, server
+let studio, output, server, outputs
 let bindings = {}
 let globals = false
 let report = { active: [], skipped: [] }
@@ -98,6 +99,10 @@ function installMenu() {
 function configureOutput(web) {
   web.setWindowOpenHandler(({ url, features }) => {
     if (web.getURL() !== home) return { action: 'deny' }
+    if (url === 'https://ndi.video/') {
+      void shell.openExternal(url).catch(console.error)
+      return { action: 'deny' }
+    }
     if (url === home + 'engine/Ayatsuri2D-LICENSE.txt') {
       const license = new BrowserWindow({ parent: studio, webPreferences: preferences })
       license.loadURL(url).catch(() => license.close())
@@ -166,6 +171,7 @@ app.whenReady().then(async () => {
   })
   const web = studio.webContents
   configureOutput(web)
+  outputs = bindOutputs(web,home,app.isPackaged)
   configureSession(web)
   web.ipc.on('studio:shortcuts', (event, value) => {
     if (event.senderFrame !== web.mainFrame || web.getURL() !== home || !validBindings(value)) return
@@ -187,6 +193,7 @@ app.whenReady().then(async () => {
 })
 
 app.on('will-quit', () => {
+  outputs?.shutdown()
   globalShortcut.unregisterAll()
   for (const stop of services.values()) stop()
   server?.close()

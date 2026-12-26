@@ -7,13 +7,18 @@ Run from the repository root.
 ```sh
 npm ci
 npm run build
+npm run build:outputs
 npm --prefix desktop ci
 npm --prefix desktop start
 ```
 
-Rebuild after changing the web app. Keep the checkout and root dependencies in place. This is a source launch without a packaged installer. Linux needs Electron's desktop libraries, a working display and Chromium sandbox support.
+Use current stable Rust with Cargo to build the video helper. Rebuild after changing the web app or the helper. Keep the checkout and root dependencies in place. This is a source launch without a packaged installer. Linux needs Electron's desktop libraries, a working display and Chromium sandbox support.
 
 The studio serves only the built assets on `http://127.0.0.1:4188`. If the port is occupied, close the other instance or application. The desktop profile has separate local storage from your browser. Use the studio's normal import controls to bring in models and media. The main studio can access camera and microphone for tracking, subject to OS privacy settings. PNG, JSON, WebM and MP4 exports use native save dialogs.
+
+## Send the stage to another app
+
+In the left sidebar, **Output → Send to other apps** starts virtual camera, Spout2 on Windows, or [NDI®](https://ndi.video/) video. Each has a Setup section. See [receiver setup and platform requirements](../native/README.md). NDI video is visible on the network. Use it only on a trusted network. NDI® is a registered trademark of Vizrt NDI AB.
 
 ## Capture and controls
 
@@ -30,7 +35,7 @@ The **AyatRender** menu starts each session with global keys and both services o
 - **AyatLink phone relay (LAN)** asks before listening on IPv4 TCP port 8123. Use only a trusted private network. Pairing and tracking data are unencrypted. Connect from **Face Lab** and follow the [AyatLink guide](../link/README.md).
 - Uncheck a service to disconnect its clients. If you started a relay separately, leave the matching menu option off. The shell only shuts down services it started.
 
-The sandboxed, context-isolated renderer has no Node access. The preload exposes only `window.ayatDesktop.syncShortcuts(bindings)` and `onAction(callback)`, which returns an unsubscribe function. The studio can open its blank output window and the bundled engine license. Remote navigation is blocked.
+The sandboxed, context-isolated renderer has no Node access. The preload exposes shortcut registration, action and status subscriptions, the platform name and controls for the three video senders. The studio can open its blank output window and the bundled engine license. The NDI information link opens in the system browser. Other external navigation is blocked.
 
 ## Checks
 

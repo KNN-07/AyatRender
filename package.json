@@ -11,10 +11,14 @@
     "test:e2e": "node tests/studio.e2e.mjs",
     "link": "node link/server.mjs",
     "bridge": "node bridge/server.mjs",
-    "desktop": "npm run build && npm --prefix desktop start",
-    "package:linux": "npm run build && bash scripts/linux-package.sh",
+    "desktop": "npm run build && npm run build:outputs && npm --prefix desktop start",
+    "package:windows": "npm run build && bash scripts/windows-package.sh",
+    "package:linux": "npm run build && npm run build:outputs && bash scripts/linux-package.sh",
     "test:tracking": "node src/tracking/smoke.mjs",
-    "test:engine": "cd engine && cargo run --locked --example fixture && node test.mjs"
+    "test:engine": "cd engine && cargo run --locked --example fixture && node test.mjs",
+    "build:outputs": "cargo build --manifest-path native/Cargo.toml --release --locked",
+    "test:outputs": "cargo test --manifest-path native/Cargo.toml --workspace --locked",
+    "docs:media": "npm run build && node scripts/brand.mjs && node scripts/screenshots.mjs"
   },
   "dependencies": {
     "@fontsource-variable/manrope": "^6.0.0",

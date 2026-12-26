@@ -1,9 +1,27 @@
 import type { CSSProperties } from 'react'
-import { AppWindow, Camera, ChevronDown, Mic, MicOff, Smartphone, Video, VideoOff } from 'lucide-react'
+import { AppWindow, Camera, ChevronDown, Mic, MicOff, Radio, Smartphone, Video, VideoOff } from 'lucide-react'
 import { studio } from '../studio'
 import type { PanelProps } from './App'
 import { Button } from './controls'
 import { Mark } from './glyphs'
+import './broadcast.css'
+
+const OUTPUTS = [['camera', 'Virtual camera', 'Camera'], ['spout', 'Spout2', 'Spout2'], ['ndi', 'NDI®', 'NDI']] as const
+
+/** Present only while video leaves the app, so it can never be mistaken for a start button. */
+function OnAir({ s, go }: PanelProps) {
+  const active = OUTPUTS.map(([kind, name, short]) => ({ name, short, status: s.outputs[kind].status })).filter(o => o.status === 'starting' || o.status === 'live' || o.status === 'stopping')
+  if (!active.length) return null
+  const live = active.filter(o => o.status === 'live')
+  const [first] = live.length ? live : active
+  const text = live.length > 1 ? `${live.length} live` : `${first.short} ${first.status}`
+  const detail = active.map(o => `${o.name} ${o.status}`).join(', ')
+  return (
+    <button type="button" className="on-air" data-live={live.length > 0 || undefined} aria-label={`${detail}. Open Output`} data-tip={`${detail}. Open Output`} onClick={() => go('output')}>
+      <Radio size={16} /><span>{text}</span>
+    </button>
+  )
+}
 
 const clock = (t: number) => {
   const n = Math.floor(t), pad = (v: number) => String(v).padStart(2, '0')
@@ -32,6 +50,7 @@ export function TopBar({ s, go }: PanelProps) {
         </button>
       </div>
 
+      <OnAir s={s} go={go} />
       <div className="capture">
         <Button tone="quiet" icon={Camera} tip="Take a photo" hotkey={keys.photo} disabled={!s.ready} onClick={() => studio.photo()} />
         <button type="button" className="btn output" aria-pressed={s.output} aria-label="Clean output window" disabled={!s.ready} data-tip={s.output ? 'Close the clean output window' : 'Open a clean window to capture in OBS'} data-key={keys.output || undefined} onClick={() => studio.output()}><AppWindow size={16} strokeWidth={1.9} /><span>Output</span></button>
