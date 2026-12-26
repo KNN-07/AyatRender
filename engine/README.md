@@ -2,12 +2,56 @@
 
 The application serves `public/engine/ayatrender.wasm` directly. The player requires WebAssembly. It prefers WebGL 2 and uses Canvas 2D when a WebGL device cannot be created. Rust is only needed to rebuild the engine or generate the integration test fixtures.
 
-## Rebuild
+## Keep the runtime in sync
 
-Run the following from this directory with a recent Rust toolchain.
+**Automatic updates are off.** Starting the app, pushing commits, and opening pull requests do not run the [engine sync workflow](https://github.com/KNN-07/AyatRender/blob/main/.github/workflows/sync-engine.yml). The checked-in WASM remains the runtime until a maintainer accepts an update.
+
+### Check locally
+
+Run these commands from the repository root with Node.js 24+ and Git. A check needs no npm packages or Rust installation.
 
 ```sh
-rustup target add wasm32-unknown-unknown
+npm run sync:engine -- --check
+npm run sync:engine
+```
+
+The first command reports the proposed revision without writing files. The second updates the working tree only when the upstream HEAD differs from a pin in either Cargo manifest or either lockfile. Both exit before installs or compilation when everything matches. For a specific reviewed commit, add `--rev=<full-40-character-SHA>` after the npm separator `--`. The `--dry-run` flag is an alias for `--check`.
+
+For updates, install the project's locked dependencies, Chromium test browser and the Rust toolchain listed in [toolchain.txt](https://github.com/KNN-07/AyatRender/blob/main/engine/toolchain.txt). Run these commands from the repository root.
+
+```sh
+npm ci
+npx playwright install --only-shell chromium
+rustup toolchain install "$(cat engine/toolchain.txt)" --profile minimal --target wasm32-unknown-unknown
+npm run sync:engine
+git diff --stat
+```
+
+Use a reviewed upstream revision. Compiling third-party dependencies can execute their build scripts. A temporary build directory protects against partial updates, but is not a security sandbox. The command makes no commit or push. Review the result on a branch and submit a pull request.
+
+### What gets checked
+
+1. Resolve both dependency graphs in a temporary directory. Keep the selected git revision fixed across the engine and puppet generator.
+2. Check the four runtime crates against the existing MIT text and the upstream openmoc3 provenance against [NOTICE](NOTICE). A changed copyright, license, provenance, unexpected git crate or registry dependency change requires a separate human review. Review [upstream licensing](https://github.com/Ayatsuri2D/ayatsuri_2d/blob/main/LICENSING.md) and applicable third-party notices before updating the baseline.
+3. Rebuild the release WASM with the pinned Rust toolchain and locked dependencies. Run the Kiko rig tests and the browser fixtures for AOM and MOC3 on both WebGL and the software renderer.
+4. Only after success, copy back the two manifests, lockfiles, compiled module and revision references in both READMEs and the notice. No avatar files are regenerated. A failed check leaves those files alone.
+
+### Optional GitHub workflow
+
+Before requesting a sync PR, confirm your repository permits GitHub Actions to create pull requests in **Settings → Actions → General → Workflow permissions**. This setup does not change repository permissions.
+
+- **Manual** — Choose **Actions → Sync Ayatsuri2D → Run workflow** on `main`.
+- **Daily** — Uncomment the two schedule lines under `on` in [sync-engine.yml](https://github.com/KNN-07/AyatRender/blob/main/.github/workflows/sync-engine.yml) and commit on `main`. The daily check is at 04:17 UTC. Each check consumes some runner time even when no update exists.
+- **Turn daily checks off** — Comment out both schedule lines again. Manual dispatch remains available.
+
+The workflow runs a lightweight check first. A matching revision or an open sync PR for that revision skips the build and publication jobs. Candidate builds have read-only permissions. A separate runner can propose the tested files in a **draft PR**, without running candidate code or merging it. If the permission to open PRs is disabled, prefer the local command and open a PR yourself.
+
+## Rebuild
+
+To rebuild the existing revision, run these from this directory with Node.js and rustup.
+
+```sh
+rustup toolchain install "$(cat toolchain.txt)" --profile minimal --target wasm32-unknown-unknown
 ./build.sh
 ```
 

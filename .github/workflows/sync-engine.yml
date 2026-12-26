@@ -1,0 +1,125 @@
+name: Sync Ayatsuri2D
+
+on:
+  workflow_dispatch:
+  # Disabled by default. Uncomment both lines to check daily at 04:17 UTC.
+  # schedule:
+  #   - cron: '17 4 * * *'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sync-ayatsuri-engine
+  cancel-in-progress: false
+
+jobs:
+  check:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      revision: ${{ steps.upstream.outputs.revision }}
+      build: ${{ steps.pending.outputs.build }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            scripts
+            engine
+            puppet
+      - id: upstream
+        run: node scripts/sync-engine.mjs --check
+      - id: pending
+        if: steps.upstream.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REVISION: ${{ steps.upstream.outputs.revision }}
+        run: |
+          number=$(gh pr list --base main --state open --head "sync/ayatsuri-$REVISION" --json number --jq '.[0].number // empty')
+          if [[ -n "$number" ]]; then
+            echo "Already proposed in #$number."
+          else
+            echo "build=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  build:
+    needs: check
+    if: needs.check.outputs.build == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24.22.3
+          package-manager-cache: false
+      - name: Install the pinned Rust toolchain and test dependencies
+        run: |
+          rustup toolchain install "$(cat engine/toolchain.txt)" --profile minimal --target wasm32-unknown-unknown
+          npm ci --ignore-scripts
+          npx --no-install playwright install --with-deps --only-shell chromium
+      - name: Review notices, build WASM and run compatibility tests
+        env:
+          REVISION: ${{ needs.check.outputs.revision }}
+        run: npm run sync:engine -- --rev="$REVISION"
+      - uses: actions/upload-artifact@v6
+        with:
+          name: reviewed-candidate
+          retention-days: 1
+          if-no-files-found: error
+          path: |
+            engine/Cargo.toml
+            engine/Cargo.lock
+            puppet/Cargo.toml
+            puppet/Cargo.lock
+            public/engine/ayatrender.wasm
+            engine/NOTICE
+            engine/README.md
+            README.md
+
+  propose:
+    # This fresh runner never builds or executes the candidate code.
+    needs: [check, build]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v6
+        with:
+          name: reviewed-candidate
+          path: ${{ runner.temp }}/candidate
+      - name: Open a draft for human review
+        env:
+          REVISION: ${{ needs.check.outputs.revision }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [[ "$REVISION" =~ ^[0-9a-f]{40}$ ]]
+          [[ "$(git ls-remote origin refs/heads/main | cut -f1)" == "$GITHUB_SHA" ]] || {
+            echo 'main advanced during the build. Run the check again.' >&2
+            exit 1
+          }
+          branch="sync/ayatsuri-$REVISION"
+          git switch -c "$branch"
+          for file in engine/Cargo.{toml,lock} puppet/Cargo.{toml,lock} public/engine/ayatrender.wasm engine/NOTICE engine/README.md README.md; do
+            test -f "$RUNNER_TEMP/candidate/$file"
+            test ! -L "$RUNNER_TEMP/candidate/$file"
+            cp "$RUNNER_TEMP/candidate/$file" "$file"
+            git add -- "$file"
+          done
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m "Update the Ayatsuri2D runtime to ${REVISION:0:12}"
+          git push origin "HEAD:refs/heads/$branch"
+          gh pr create --draft --base main --head "$branch" \
+            --title "Update Ayatsuri2D to ${REVISION:0:12}" \
+            --body "Review [upstream](https://github.com/Ayatsuri2D/ayatsuri_2d/commit/$REVISION), both Cargo locks, third-party notices and the prebuilt WASM before merging. Puppet tests and AOM/MOC3 browser fixtures ran on [this build](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID})."

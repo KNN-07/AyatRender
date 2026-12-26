@@ -148,7 +148,7 @@ AyatRender is an independent project. The [VTube Studio API](https://github.com/
 <details>
 <summary><strong>Development, tests and packaging</strong></summary>
 
-The browser build includes a precompiled WebAssembly runtime. Rust is required to rebuild it, run the fixture test and compile the desktop video helper.
+The browser build includes a precompiled WebAssembly runtime. Automatic upstream sync is disabled. Check the engine and puppet pins with `npm run sync:engine -- --check`. See [manual updates and optional daily sync](engine/README.md#keep-the-runtime-in-sync). Rust is required to rebuild it, run the fixture test and compile the desktop video helper.
 
 ```sh
 npm run build
