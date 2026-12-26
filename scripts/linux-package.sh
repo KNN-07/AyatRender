@@ -5,6 +5,7 @@ cd "$(dirname "$0")/.."
 test "$(uname -s)" = Linux
 test -x desktop/node_modules/electron/dist/electron || node desktop/node_modules/electron/install.js
 test -f dist/index.html || { echo 'Run npm run build first.' >&2; exit 1; }
+cmp public/engine/Ayatsuri2D-LICENSE.txt dist/engine/Ayatsuri2D-LICENSE.txt
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 root="$work/AyatRender"

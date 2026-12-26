@@ -81,6 +81,10 @@ ios/Tests/check.sh
 
 Stop the development server before running the end-to-end test, which uses port 4187. The engine fixture test needs Rust. The desktop smoke test needs a display. The portable iOS tests need Swift. The built app serves precompiled WASM. [Engine rebuild instructions](engine/README.md), [original rig sources](puppet/README.md) and [local tracking assets](public/tracking/SOURCES.txt) are included. Run `npm run package:linux` on Linux after installing both dependency sets to rebuild the archive.
 
-## Credits
+## Ayatsuri2D licensing and credits
 
-The runtime uses the MIT-licensed core, format, import and openmoc3 components at revision c103e5331398ce66cbba872734e1615902940e0a. See [engine license](public/engine/Ayatsuri2D-LICENSE.txt), [runtime dependencies](public/engine/ThirdParty-LICENSES.txt), [provenance](engine/NOTICE), [frontend notices](public/Frontend-LICENSES.txt), [MediaPipe license](public/tracking/LICENSE) and [notice](public/tracking/NOTICE). The original Kiko art and generator are included. No third-party avatar artwork or proprietary Cubism SDK is bundled.
+Ayatsuri2D uses different licenses for different components. At [the pinned revision](https://github.com/Ayatsuri2D/ayatsuri_2d/blob/c103e5331398ce66cbba872734e1615902940e0a/LICENSING.md), the four crates used here (`ayatsuri-core`, `ayatsuri-format`, `ayatsuri-import` and `openmoc3`) share the MIT license. The GPL-licensed editor and its example artwork are excluded.
+
+When distributing the runtime, keep the [full MIT notice](public/engine/Ayatsuri2D-LICENSE.txt) with it, including the 2026 copyrights of the Sakura Motion Project and The Ayatsuri2D Project. The browser and desktop builds place this file beside `ayatrender.wasm`. The [engine notice](engine/NOTICE) preserves the upstream provenance for `openmoc3`. These component licenses do not assign a license to AyatRender's original code or artwork.
+
+Other notices cover [runtime dependencies](public/engine/ThirdParty-LICENSES.txt), [frontend dependencies](public/Frontend-LICENSES.txt) and MediaPipe ([license](public/tracking/LICENSE), [notice](public/tracking/NOTICE)). The original Kiko art and generator are included. No proprietary Cubism SDK is bundled.
